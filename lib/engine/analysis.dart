@@ -296,6 +296,8 @@ Future<Analysis> analyse(
         case final ScanProgress p:
           onProgress?.call(p);
         case final Analysis a:
+          // It may have finished before it heard of the cancel.
+          if (cancel?.cancelled ?? false) throw ScanCancelled();
           return a;
         case ScanCancelled():
           throw ScanCancelled();

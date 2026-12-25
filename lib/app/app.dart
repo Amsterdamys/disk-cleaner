@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_model.dart';
+import 'screens/overview.dart';
 import 'theme.dart';
 import 'widgets/buttons.dart';
 import 'widgets/icon_tile.dart';
@@ -113,6 +114,7 @@ class Shell extends StatelessWidget {
   );
 
   Widget _screen() => switch (model.screen) {
+    Screen.overview => Overview(model),
     final s => Align(
       alignment: Alignment.topLeft,
       child: Text(_screens[s.index].$2, style: titleStyle),

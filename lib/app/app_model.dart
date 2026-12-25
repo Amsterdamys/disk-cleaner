@@ -130,6 +130,11 @@ class AppModel extends ChangeNotifier {
     _changed();
   }
 
+  void say(String what) {
+    problem = what;
+    _changed();
+  }
+
   void dismissProblem() {
     problem = null;
     _changed();
