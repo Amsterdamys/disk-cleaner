@@ -3,37 +3,33 @@ import 'package:flutter/material.dart';
 import '../../engine/items/item.dart';
 import '../theme.dart';
 
-class TierDot extends StatelessWidget {
-  const TierDot(this.tier, {super.key});
-  final Tier tier;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 8,
-    height: 8,
-    margin: const EdgeInsets.only(right: 7),
-    decoration: BoxDecoration(shape: BoxShape.circle, color: tierColor(tier)),
-  );
-}
-
 /// The colour of a tier, always with its word: "● Safe", or with [size] "● 20.0 GB safe".
 class TierMark extends StatelessWidget {
-  const TierMark(this.tier, {super.key, this.size, this.style});
+  const TierMark(this.tier, {super.key, this.size, this.note, this.style});
   final Tier tier;
   final String? size;
+
+  /// Said after the word.
+  final String? note;
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      TierDot(tier),
-      Flexible(
-        child: Text(
-          size == null ? tierWord(tier) : '$size ${tierWord(tier).toLowerCase()}',
-          style: style,
+  Widget build(BuildContext context) {
+    final word = size == null ? tierWord(tier) : '$size ${tierWord(tier).toLowerCase()}';
+    final line = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 15) * 1.4;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // In the middle of the first line.
+        Container(
+          width: 8,
+          height: 8,
+          margin: EdgeInsets.only(top: (line - 8) / 2, right: 7),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: tierColor(tier)),
         ),
-      ),
-    ],
-  );
+        Flexible(child: Text([word, ?note].join(' · '), style: style)),
+      ],
+    );
+  }
 }
