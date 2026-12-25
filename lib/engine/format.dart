@@ -7,8 +7,7 @@ String formatBytes(int bytes) {
   const units = ['KB', 'MB', 'GB', 'TB'];
   var value = bytes / 1000;
   var unit = 0;
-  while (double.parse(value.toStringAsFixed(1)) >= 1000 &&
-      unit < units.length - 1) {
+  while (double.parse(value.toStringAsFixed(1)) >= 1000 && unit < units.length - 1) {
     value /= 1000;
     unit++;
   }

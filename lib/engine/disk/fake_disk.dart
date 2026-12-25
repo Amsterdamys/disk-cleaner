@@ -45,30 +45,15 @@ class FakeDisk implements DiskReader {
     _children[parent]!.add(path);
   }
 
-  void dir(
-    String path, {
-    DateTime? modified,
-    bool readable = true,
-    int? device,
-    int owner = 501,
-  }) {
+  void dir(String path, {DateTime? modified, bool readable = true, int? device, int owner = 501}) {
     final d = device ?? _entries[p.dirname(path)]?.device ?? 1;
-    _put(
-      path,
-      _make(path, EntryType.dir, modified: modified, device: d, owner: owner),
-    );
+    _put(path, _make(path, EntryType.dir, modified: modified, device: d, owner: owner));
     _children.putIfAbsent(path, () => {});
     readable ? _closed.remove(path) : _closed.add(path);
   }
 
   /// Files given the same [inode] are hard links of each other.
-  void file(
-    String path,
-    int bytes, {
-    DateTime? modified,
-    int? inode,
-    int owner = 501,
-  }) {
+  void file(String path, int bytes, {DateTime? modified, int? inode, int owner = 501}) {
     final device = _entries[p.dirname(path)]?.device ?? 1;
     _put(
       path,
@@ -85,8 +70,7 @@ class FakeDisk implements DiskReader {
     );
   }
 
-  void link(String path, String target) =>
-      _put(path, _make(path, EntryType.link));
+  void link(String path, String target) => _put(path, _make(path, EntryType.link));
 
   void remove(String path) {
     for (final c in [...?_children[path]]) {
@@ -100,8 +84,7 @@ class FakeDisk implements DiskReader {
   @override
   DirListing list(String dir) {
     final children = _children[dir];
-    if (children == null || _closed.contains(dir))
-      return const DirListing.unreadable();
+    if (children == null || _closed.contains(dir)) return const DirListing.unreadable();
     return DirListing([for (final c in children) _entries[c]!]);
   }
 

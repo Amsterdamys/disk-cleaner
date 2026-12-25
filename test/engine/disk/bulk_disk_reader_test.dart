@@ -16,8 +16,7 @@ int sumTree(DiskReader reader, String root) {
     final dir = stack.removeLast();
     for (final e in reader.list(dir).entries) {
       if (e.type == EntryType.dir) stack.add(p.join(dir, e.name));
-      if (e.linkCount > 1 && e.type != EntryType.dir && !seen.add(e.inode))
-        continue;
+      if (e.linkCount > 1 && e.type != EntryType.dir && !seen.add(e.inode)) continue;
       total += e.allocated;
     }
   }
@@ -26,13 +25,7 @@ int sumTree(DiskReader reader, String root) {
 
 void main() {
   final reader = BulkDiskReader();
-  const oddNames = [
-    'emoji 🎬',
-    "it's",
-    'line\nbreak',
-    'e\u0301cole',
-    'plain.txt',
-  ];
+  const oddNames = ['emoji 🎬', "it's", 'line\nbreak', 'e\u0301cole', 'plain.txt'];
 
   test('sizes equal du, with sparse files, hard links and odd names', () {
     final dir = tempDir();
@@ -41,20 +34,13 @@ void main() {
     sparse.openSync(mode: FileMode.append)
       ..truncateSync(50000000)
       ..closeSync();
-    Process.runSync('/bin/ln', [
-      '${dir.path}/three',
-      '${dir.path}/three-again',
-    ]);
+    Process.runSync('/bin/ln', ['${dir.path}/three', '${dir.path}/three-again']);
     Link('${dir.path}/root').createSync('/');
     for (final n in oddNames) {
       writeBytes('${dir.path}/sub/$n', 10000);
     }
-    final out =
-        Process.runSync('/usr/bin/du', ['-skx', dir.path]).stdout as String;
-    expect(
-      sumTree(reader, dir.path) ~/ 1024,
-      closeTo(int.parse(out.split('\t').first), 64),
-    );
+    final out = Process.runSync('/usr/bin/du', ['-skx', dir.path]).stdout as String;
+    expect(sumTree(reader, dir.path) ~/ 1024, closeTo(int.parse(out.split('\t').first), 64));
     final s = reader.stat(sparse.path)!;
     expect(s.logical, 50000000);
     expect(s.allocated, lessThan(1000000));
@@ -110,19 +96,13 @@ void main() {
 
   test('reports time, owner, inode and links as stat does', () {
     final dir = tempDir();
-    final f = writeBytes('${dir.path}/f', 5000)
-      ..setLastModifiedSync(DateTime(2026, 3, 4, 5, 6, 7));
+    final f = writeBytes('${dir.path}/f', 5000)..setLastModifiedSync(DateTime(2026, 3, 4, 5, 6, 7));
     Process.runSync('/bin/ln', [f.path, '${dir.path}/g']);
     final e = reader.list(dir.path).entries.firstWhere((e) => e.name == 'f');
-    final out =
-        Process.runSync('/usr/bin/stat', ['-f', '%i %l %u %d', f.path]).stdout
-            as String;
+    final out = Process.runSync('/usr/bin/stat', ['-f', '%i %l %u %d', f.path]).stdout as String;
     expect('${e.inode} ${e.linkCount} ${e.owner} ${e.device}', out.trim());
     expect(e.modified, DateTime(2026, 3, 4, 5, 6, 7));
     final again = reader.stat(f.path)!;
-    expect(
-      [again.inode, again.allocated, again.modified],
-      [e.inode, e.allocated, e.modified],
-    );
+    expect([again.inode, again.allocated, again.modified], [e.inode, e.allocated, e.modified]);
   });
 }

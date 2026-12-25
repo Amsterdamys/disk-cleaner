@@ -8,10 +8,7 @@ void main() {
       ..file('/a/b/f', 5000)
       ..link('/a/l', '/a/b')
       ..dir('/a/closed', readable: false);
-    expect(
-      d.list('/a').entries.map((e) => e.name),
-      unorderedEquals(['b', 'l', 'closed']),
-    );
+    expect(d.list('/a').entries.map((e) => e.name), unorderedEquals(['b', 'l', 'closed']));
     expect(d.stat('/a/b/f')!.allocated, 5000);
     expect(d.stat('/a/l')!.type, EntryType.link);
     expect(d.list('/a/closed').readable, isFalse);

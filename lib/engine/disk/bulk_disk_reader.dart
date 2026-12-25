@@ -12,28 +12,10 @@ typedef _OpenC = Int32 Function(Pointer<Uint8>, Int32, VarArgs<(Int32,)>);
 typedef _OpenD = int Function(Pointer<Uint8>, int, int);
 typedef _CloseC = Int32 Function(Int32);
 typedef _CloseD = int Function(int);
-typedef _BulkC = Int32 Function(
-  Int32,
-  Pointer<Uint32>,
-  Pointer<Uint8>,
-  Size,
-  Uint64,
-);
+typedef _BulkC = Int32 Function(Int32, Pointer<Uint32>, Pointer<Uint8>, Size, Uint64);
 typedef _BulkD = int Function(int, Pointer<Uint32>, Pointer<Uint8>, int, int);
-typedef _OneC = Int32 Function(
-  Pointer<Uint8>,
-  Pointer<Uint32>,
-  Pointer<Uint8>,
-  Size,
-  Uint32,
-);
-typedef _OneD = int Function(
-  Pointer<Uint8>,
-  Pointer<Uint32>,
-  Pointer<Uint8>,
-  int,
-  int,
-);
+typedef _OneC = Int32 Function(Pointer<Uint8>, Pointer<Uint32>, Pointer<Uint8>, Size, Uint32);
+typedef _OneD = int Function(Pointer<Uint8>, Pointer<Uint32>, Pointer<Uint8>, int, int);
 
 /// Reads folders with `getattrlistbulk`: many entries, with allocated sizes, per call.
 /// Holds native buffers for its whole life, so make one per isolate and keep it.
@@ -117,9 +99,7 @@ class BulkDiskReader implements DiskReader {
         if (n == 0) return DirListing(entries);
         if (n < 0) {
           // Some file systems do not support the call: ask entry by entry.
-          return entries.isEmpty
-              ? _listSlowly(dir)
-              : DirListing(entries, readable: false);
+          return entries.isEmpty ? _listSlowly(dir) : DirListing(entries, readable: false);
         }
         var offset = 0;
         for (var i = 0; i < n; i++) {
@@ -149,8 +129,7 @@ class BulkDiskReader implements DiskReader {
   @override
   DiskEntry? stat(String path) {
     if (!_setPath(path)) return null;
-    if (_one(_path, _oneAttrs, _buffer, _bufferSize, _noFollow) != 0)
-      return null;
+    if (_one(_path, _oneAttrs, _buffer, _bufferSize, _noFollow) != 0) return null;
     return _parse(0);
   }
 
@@ -182,8 +161,7 @@ class BulkDiskReader implements DiskReader {
       q += 4;
     }
     if (common & _modified != 0) {
-      micros =
-          _data.getInt64(q, e) * 1000000 + _data.getInt64(q + 8, e) ~/ 1000;
+      micros = _data.getInt64(q, e) * 1000000 + _data.getInt64(q + 8, e) ~/ 1000;
       q += 16;
     }
     if (common & _owner != 0) {
