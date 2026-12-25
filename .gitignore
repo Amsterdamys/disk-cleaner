@@ -3,3 +3,13 @@ docs/survey/
 .DS_Store
 # Working files of design rounds
 .impeccable/
+# Flutter
+.dart_tool/
+.idea/
+*.iml
+build/
+.flutter-plugins-dependencies
+**/Pods/
+**/Flutter/ephemeral/
+**/xcuserdata/
+**/DerivedData/
