@@ -19,12 +19,17 @@ typedef _OneD = int Function(Pointer<Uint8>, Pointer<Uint32>, Pointer<Uint8>, in
 
 /// Reads folders with `getattrlistbulk`: many entries, with allocated sizes, per call.
 /// Holds native buffers for its whole life, so make one per isolate and keep it.
-class BulkDiskReader implements DiskReader {
+class BulkDiskReader implements DiskReader, Finalizable {
   BulkDiskReader() {
     _attributes(_bulkAttrs, withError: true);
     _attributes(_oneAttrs, withError: false);
+    // Also runs when the isolate that made this reader ends.
+    for (final p in [_bulkAttrs, _oneAttrs, _path, _buffer]) {
+      _free.attach(this, p.cast());
+    }
   }
 
+  static final _free = NativeFinalizer(malloc.nativeFree);
   static final _lib = DynamicLibrary.process();
   static final _open = _lib.lookupFunction<_OpenC, _OpenD>('open');
   static final _close = _lib.lookupFunction<_CloseC, _CloseD>('close');
