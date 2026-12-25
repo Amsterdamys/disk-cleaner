@@ -187,6 +187,7 @@ Item _build(RecogniserInput input, _Project p, Map<String, int> sizes) {
         method: Method.delete,
         paths: paths,
         bytes: bytes,
+        sizes: measured(input, paths),
       ),
     ],
     restore: RestoreInfo('In the project folder: ${commands.join(', ')}.', minutes: 5),

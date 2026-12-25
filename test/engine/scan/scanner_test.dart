@@ -44,6 +44,7 @@ void main() {
     expect(s.find('/r/a')!.bytes, 5 * mb);
     expect(s.find('/r/b')!.bytes, 0);
     expect(s.find('/r/b')!.bigFiles, isEmpty);
+    expect(s.find('/r/b')!.measured, 5 * mb, reason: 'a look at /r/b alone finds it');
   });
 
   test('does not enter another volume', () async {

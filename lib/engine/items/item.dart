@@ -61,6 +61,7 @@ class ItemAction {
     required this.paths,
     required this.bytes,
     this.keep = const [],
+    this.sizes = const {},
   });
 
   final String id, label;
@@ -72,6 +73,9 @@ class ItemAction {
   /// Names that stay wherever they are found inside.
   final List<String> keep;
   final int bytes;
+
+  /// What each folder measured in the scan, hard links counted every time.
+  final Map<String, int> sizes;
 }
 
 class Item {

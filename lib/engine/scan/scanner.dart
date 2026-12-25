@@ -298,7 +298,7 @@ int _fold(DirNode node, Set<DirNode> open) {
     node.fileCount += c.fileCount;
   }
   node.children = kept;
-  return total;
+  return node.measured = total;
 }
 
 /// Sorts, counts every hard link once, and adds up the subtree.

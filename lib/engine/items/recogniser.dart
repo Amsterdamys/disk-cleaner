@@ -233,9 +233,14 @@ ItemAction? resolveAction(
     method: split && spec.method == Method.deleteContents ? Method.delete : spec.method,
     paths: paths,
     keep: spec.keep,
+    sizes: measured(input, paths),
     bytes: whole ? itemBytes : paths.fold(0, (s, p) => s + _bytesAt(input, p)),
   );
 }
+
+Map<String, int> measured(RecogniserInput input, List<String> paths) => {
+  for (final p in paths) p: ?input.scan.find(p)?.measured,
+};
 
 int _bytesAt(RecogniserInput input, String path) =>
     input.scan.find(path)?.bytes ?? sizeOf(input.disk, path);

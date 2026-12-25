@@ -29,6 +29,10 @@ class DirNode {
   int bytes = 0;
   int fileCount = 0;
 
+  /// Like [bytes], with every name of a hard-linked file counted: what a fresh look at this
+  /// folder alone can find at most.
+  int measured = 0;
+
   final DateTime modified;
 
   /// The newest change anywhere in the subtree.
