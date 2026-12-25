@@ -2,23 +2,28 @@ import 'disk_reader.dart';
 import 'entry.dart';
 
 /// Allocated bytes of [path] and everything in it, on its own volume, hard links once.
-int sizeOf(DiskReader disk, String path) {
+int sizeOf(DiskReader disk, String path) => measureTree(disk, path).bytes;
+
+/// The same, with the time of the newest file in it.
+({int bytes, DateTime? newest}) measureTree(DiskReader disk, String path) {
   final top = disk.stat(path);
-  if (top == null) return 0;
-  if (top.type != EntryType.dir) return top.allocated;
+  if (top == null) return (bytes: 0, newest: null);
+  if (top.type != EntryType.dir) return (bytes: top.allocated, newest: top.modified);
   final seen = <int>{};
   final stack = [path];
   var total = 0;
+  DateTime? newest;
   while (stack.isNotEmpty) {
     final dir = stack.removeLast();
     for (final e in disk.list(dir).entries) {
       if (e.device != top.device) continue;
       if (e.type == EntryType.dir) {
         stack.add('$dir/${e.name}');
-      } else if (e.linkCount < 2 || seen.add(e.inode)) {
-        total += e.allocated;
+        continue;
       }
+      if (newest == null || e.modified.isAfter(newest)) newest = e.modified;
+      if (e.linkCount < 2 || seen.add(e.inode)) total += e.allocated;
     }
   }
-  return total;
+  return (bytes: total, newest: newest);
 }

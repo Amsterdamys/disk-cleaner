@@ -12,6 +12,8 @@ typedef _OpenC = Int32 Function(Pointer<Uint8>, Int32, VarArgs<(Int32,)>);
 typedef _OpenD = int Function(Pointer<Uint8>, int, int);
 typedef _CloseC = Int32 Function(Int32);
 typedef _CloseD = int Function(int);
+typedef _FcntlC = Int32 Function(Int32, Int32, VarArgs<(Pointer<Uint8>,)>);
+typedef _FcntlD = int Function(int, int, Pointer<Uint8>);
 typedef _BulkC = Int32 Function(Int32, Pointer<Uint32>, Pointer<Uint8>, Size, Uint64);
 typedef _BulkD = int Function(int, Pointer<Uint32>, Pointer<Uint8>, int, int);
 typedef _OneC = Int32 Function(Pointer<Uint8>, Pointer<Uint32>, Pointer<Uint8>, Size, Uint32);
@@ -33,6 +35,7 @@ class BulkDiskReader implements DiskReader, Finalizable {
   static final _lib = DynamicLibrary.process();
   static final _open = _lib.lookupFunction<_OpenC, _OpenD>('open');
   static final _close = _lib.lookupFunction<_CloseC, _CloseD>('close');
+  static final _fcntl = _lib.lookupFunction<_FcntlC, _FcntlD>('fcntl');
   static final _bulk = _lib.lookupFunction<_BulkC, _BulkD>('getattrlistbulk');
   static final _one = _lib.lookupFunction<_OneC, _OneD>('getattrlist');
 
@@ -41,6 +44,10 @@ class BulkDiskReader implements DiskReader, Finalizable {
 
   // O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC
   static const _openFlags = 0x100 | 0x100000 | 0x1000000;
+
+  // O_EVTONLY | O_NONBLOCK | O_CLOEXEC
+  static const _watchFlags = 0x8000 | 0x4 | 0x1000000;
+  static const _getPath = 50; // F_GETPATH
   static const _noFollow = 0x1;
 
   static const _returned = 0x80000000;
@@ -52,6 +59,8 @@ class BulkDiskReader implements DiskReader, Finalizable {
   static const _owner = 0x8000;
   static const _flags = 0x40000;
   static const _fileId = 0x2000000;
+
+  static const _mountStatus = 0x4; // of a folder
 
   static const _linkCount = 0x1;
   static const _totalSize = 0x2;
@@ -79,7 +88,7 @@ class BulkDiskReader implements DiskReader, Finalizable {
         _flags |
         _fileId;
     list[2] = 0;
-    list[3] = 0;
+    list[3] = withError ? _mountStatus : 0;
     list[4] = _linkCount | _totalSize | _allocSize;
     list[5] = 0;
   }
@@ -99,9 +108,10 @@ class BulkDiskReader implements DiskReader, Finalizable {
     if (fd < 0) return const DirListing.unreadable();
     try {
       final entries = <DiskEntry>[];
+      _mounted.clear();
       while (true) {
         final n = _bulk(fd, _bulkAttrs, _buffer, _bufferSize, 0);
-        if (n == 0) return DirListing(entries);
+        if (n == 0) return DirListing(_withMounts(dir, entries));
         if (n < 0) {
           // Some file systems do not support the call: ask entry by entry.
           return entries.isEmpty ? _listSlowly(dir) : DirListing(entries, readable: false);
@@ -116,6 +126,18 @@ class BulkDiskReader implements DiskReader, Finalizable {
     } finally {
       _close(fd);
     }
+  }
+
+  /// Names in the last listing where another disk is mounted. The call gives them the device
+  /// of the folder they are in, as if they belonged to it.
+  final _mounted = <String>{};
+
+  List<DiskEntry> _withMounts(String dir, List<DiskEntry> entries) {
+    if (_mounted.isEmpty) return entries;
+    return [
+      for (final e in entries)
+        _mounted.contains(e.name) ? stat('$dir/${e.name}') ?? e.onDevice(-1) : e,
+    ];
   }
 
   DirListing _listSlowly(String dir) {
@@ -138,12 +160,37 @@ class BulkDiskReader implements DiskReader, Finalizable {
     return _parse(0);
   }
 
+  @override
+  String? realPath(String path) {
+    if (!_setPath(path)) return null;
+    final fd = _open(_path, _watchFlags, 0);
+    if (fd >= 0) {
+      try {
+        if (_fcntl(fd, _getPath, _buffer) == 0) {
+          return utf8.decode(
+            Uint8List.sublistView(_bytes, 0, _bytes.indexOf(0)),
+            allowMalformed: true,
+          );
+        }
+      } finally {
+        _close(fd);
+      }
+    }
+    // It may not be opened.
+    try {
+      return Directory(path).resolveSymbolicLinksSync();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   /// One entry: u32 length, the returned attribute set, then each returned attribute,
   /// packed in the order of its bit.
   DiskEntry? _parse(int start) {
     const e = Endian.little;
     var q = start + 4;
     final common = _data.getUint32(q, e);
+    final folder = _data.getUint32(q + 8, e);
     final file = _data.getUint32(q + 12, e);
     q += 20;
     if (common & _error != 0) q += 4;
@@ -180,6 +227,11 @@ class BulkDiskReader implements DiskReader, Finalizable {
     if (common & _fileId != 0) {
       inode = _data.getUint64(q, e);
       q += 8;
+    }
+
+    if (folder & _mountStatus != 0) {
+      if (_data.getUint32(q, e) != 0) _mounted.add(name);
+      q += 4;
     }
 
     var links = 1, logical = 0, allocated = 0;

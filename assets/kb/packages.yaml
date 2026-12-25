@@ -156,16 +156,55 @@ rules:
     category: "Package manager caches"
     owner: { id: poetry, name: "Poetry" }
     match:
-      path: "~/Library/Caches/pypoetry"
+      path:
+        - "~/Library/Caches/pypoetry/cache"
+        - "~/Library/Caches/pypoetry/artifacts"
     class: download
     what: "Packages that Poetry downloaded and keeps so that the next install is faster."
     consequence: "Nothing breaks. The next install or build downloads what it needs again."
     restore: { text: "Nothing to do: Poetry fills it again by itself.", minutes: 5 }
+    group: all
     actions:
       - id: clear
         label: "Empty it"
         method: delete_contents
     tier: { default: T0 }
+
+  - id: poetry.environments
+    title: "Poetry environments"
+    category: "Package manager caches"
+    owner: { id: poetry, name: "Poetry" }
+    match:
+      path: "~/Library/Caches/pypoetry/virtualenvs"
+    class: build
+    what: "The installed packages of every project that uses Poetry. Poetry keeps them among its caches."
+    consequence: "Every project that uses Poetry stops running until its packages are installed again."
+    restore: { text: "Run poetry install in each project.", minutes: 10 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T2 }
+
+  - id: test.browsers
+    title: "Browsers for tests"
+    category: "Package manager caches"
+    owner: { id: test-browsers, name: "Playwright or Cypress" }
+    match:
+      path:
+        - "~/Library/Caches/ms-playwright"
+        - "~/Library/Caches/ms-playwright-go"
+        - "~/Library/Caches/Cypress"
+    group: all
+    class: download
+    what: "Browsers and programs that Playwright and Cypress installed to run tests in."
+    consequence: "Tests that need them fail until they are installed again."
+    restore: { text: "Run npx playwright install or npx cypress install.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T2 }
 
   - id: go.modcache
     title: "Go modules"

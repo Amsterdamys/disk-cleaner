@@ -34,8 +34,13 @@ const _table =
     'ᾷα\u0342\u0345 ιι ῁¨\u0342 ῂη\u0300\u0345 ῃη\u0345 ῄη\u0301\u0345 ῆη\u0342 ῇη\u0342\u0345 ῍᾿\u0300 ῎᾿\u0301 ῏᾿\u0342 ῐι\u0306 ῑι\u0304 ῒι\u0308\u0300 ΐι\u0308\u0301 ῖι\u0342 ῗι\u0308\u0342 ῝῾\u0300 '
     '῞῾\u0301 ῟῾\u0342 ῠυ\u0306 ῡυ\u0304 ῢυ\u0308\u0300 ΰυ\u0308\u0301 ῤρ\u0313 ῥρ\u0314 ῦυ\u0342 ῧυ\u0308\u0342 ῭¨\u0300 ΅¨\u0301 `` ῲω\u0300\u0345 ῳω\u0345 ῴω\u0301\u0345 ῶω\u0342 ῷω\u0342\u0345 ´´ ';
 
+/// Japanese letters with a sound mark.
+const _kana =
+    'がか\u3099 ぎき\u3099 ぐく\u3099 げけ\u3099 ごこ\u3099 ざさ\u3099 じし\u3099 ずす\u3099 ぜせ\u3099 ぞそ\u3099 だた\u3099 ぢち\u3099 づつ\u3099 でて\u3099 どと\u3099 ばは\u3099 ぱは\u309a びひ\u3099 ぴひ\u309a ぶふ\u3099 ぷふ\u309a べへ\u3099 ぺへ\u309a ぼほ\u3099 ぽほ\u309a ゔう\u3099 ゞゝ\u3099 ガカ\u3099 ギキ\u3099 グク\u3099 ゲケ\u3099 ゴコ\u3099 ザサ\u3099 ジシ\u3099 ズス\u3099 ゼセ\u3099 ゾソ\u3099 ダタ\u3099 ヂチ\u3099 ヅツ\u3099 デテ\u3099 ドト\u3099 バハ\u3099 パハ\u309a ビヒ\u3099 ピヒ\u309a ブフ\u3099 プフ\u309a ベヘ\u3099 ペヘ\u309a ボホ\u3099 ポホ\u309a ヴウ\u3099 ヷワ\u3099 ヸヰ\u3099 ヹヱ\u3099 ヺヲ\u3099 ヾヽ\u3099';
+
 final Map<int, String> _forms = {
-  for (final e in _table.trim().split(' ')) e.runes.first: String.fromCharCodes(e.runes.skip(1)),
+  for (final e in '$_table $_kana'.trim().split(RegExp(' +')))
+    e.runes.first: String.fromCharCodes(e.runes.skip(1)),
 };
 
 /// A lower-case, decomposed form in which equal names are equal strings.
@@ -44,7 +49,17 @@ String foldName(String name) {
   if (!lower.runes.any((r) => r >= 0xC0)) return lower;
   final out = StringBuffer();
   for (final r in lower.runes) {
-    out.write(_forms[r] ?? String.fromCharCode(r));
+    out.write(r >= 0xAC00 && r <= 0xD7A3 ? _hangul(r) : _forms[r] ?? String.fromCharCode(r));
   }
   return out.toString();
+}
+
+/// A Korean syllable as its two or three letters; the rule is part of Unicode.
+String _hangul(int r) {
+  final i = r - 0xAC00;
+  return String.fromCharCodes([
+    0x1100 + i ~/ 588,
+    0x1161 + i % 588 ~/ 28,
+    if (i % 28 != 0) 0x11A7 + i % 28,
+  ]);
 }

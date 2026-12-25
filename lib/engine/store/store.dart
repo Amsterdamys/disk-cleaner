@@ -101,7 +101,7 @@ class ScanRecord {
 /// SQLite. The disk may be full when this app is needed most, so a write that fails returns
 /// false or null and sets [lastProblem]; it never throws.
 class Store {
-  Store._(this._db, [this.lastProblem]) {
+  Store._(this._db, {this._folder, this._notSaved}) {
     _db.execute('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
     // Only when needed: on a full disk an existing database must still open.
     if (_db.userVersion != 1) _db.execute(_schema);
@@ -116,25 +116,78 @@ class Store {
       try {
         Directory(folder).createSync(recursive: true);
         db = sqlite3.open(path);
-        return Store._(db);
+        return Store._(db, folder: folder);
       } on SqliteException catch (e) {
         db?.close();
         // 11 and 26: damaged, or not a database.
-        if (attempt > 0 || (e.resultCode != 11 && e.resultCode != 26)) return _fallback(e.message);
+        if (attempt > 0 || (e.resultCode != 11 && e.resultCode != 26))
+          return _fallback(folder, e.message);
         try {
           File(path).renameSync('$path.damaged');
         } on FileSystemException catch (e) {
-          return _fallback(e.message);
+          return _fallback(folder, e.message);
         }
       } on FileSystemException catch (e) {
-        return _fallback(e.message);
+        return _fallback(folder, e.message);
       }
     }
-    return _fallback('the database could not be opened');
+    return _fallback(folder, 'the database could not be opened');
   }
 
-  static Store _fallback(String why) =>
-      Store._(sqlite3.openInMemory(), 'History and settings cannot be saved right now: $why');
+  static Store _fallback(String folder, String why) {
+    final store = Store._(
+      sqlite3.openInMemory(),
+      folder: folder,
+      notSaved:
+          'History and settings cannot be saved right now, and are kept only until the app is '
+          'closed: $why',
+    );
+    // Ids that no saved row has, so that the rows can move to the real file as they are.
+    store._db.execute("INSERT INTO sqlite_sequence VALUES ('history', ?)", [
+      DateTime.now().microsecondsSinceEpoch,
+    ]);
+    return store;
+  }
+
+  /// Moves what is only in memory to the real file, when that can be opened by now. Returns
+  /// whether everything is saved.
+  bool retry() {
+    if (_notSaved == null) return true;
+    final real = Store.open(_folder!);
+    var moved = real._notSaved == null;
+    if (moved) {
+      final rows = history();
+      moved =
+          real._write(() {
+            for (final e in rows) {
+              real._db.execute(
+                'INSERT OR REPLACE INTO history ($_columns, id) VALUES ($_marks, ?)',
+                [..._values(e), e.id],
+              );
+            }
+            return true;
+          }) ??
+          false;
+    }
+    if (moved && _settingsSaved) {
+      final mine = loadSettings(), saved = real.loadSettings();
+      moved = real.saveSettings(
+        mine.copyWith(
+          targetBytes: mine.targetBytes ?? saved.targetBytes,
+          neverTouch: {...saved.neverTouch, ...mine.neverTouch}.toList(),
+        ),
+      );
+    }
+    if (!moved) {
+      real.close();
+      return false;
+    }
+    _db.close();
+    _db = real._db;
+    _notSaved = null;
+    _problem = null;
+    return true;
+  }
 
   static const _schema = '''
     PRAGMA user_version = 1;
@@ -158,10 +211,16 @@ class Store {
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   ''';
 
-  final Database _db;
+  Database _db;
+  final String? _folder;
+  String? _notSaved, _problem;
+  bool _settingsSaved = false;
 
-  /// Why the last write failed, in words for the user.
-  String? lastProblem;
+  /// Why everything is only in memory; null when it is not.
+  String? get notSaved => _notSaved;
+
+  /// Why the last write was not saved, in words for the user.
+  String? get lastProblem => _problem ?? _notSaved;
 
   static const _keptScans = 30;
   static const _folderFrom = 10000000;
@@ -173,7 +232,7 @@ class Store {
       _db.execute('BEGIN IMMEDIATE');
       final result = body();
       _db.execute('COMMIT');
-      lastProblem = null;
+      _problem = null;
       return result;
     } on SqliteException catch (e) {
       try {
@@ -182,7 +241,7 @@ class Store {
         // The failed statement already ended the transaction.
       }
       // 13: no room, in the file or on the disk.
-      lastProblem = e.resultCode == 13
+      _problem = e.resultCode == 13
           ? 'History could not be saved: the disk is full.'
           : 'History could not be saved: ${e.message}';
       return null;
@@ -261,13 +320,13 @@ class Store {
     e.restore,
   ];
 
+  static const _columns =
+      'time, title, reason, method, paths, expected, freed, trashed, error, restored, restore';
+  static const _marks = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
+
   /// The new id, or null when it could not be saved.
   int? addHistory(HistoryEntry e) => _write(() {
-    _db.execute(
-      'INSERT INTO history (time, title, reason, method, paths, expected, freed, trashed, error, '
-      'restored, restore) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      _values(e),
-    );
+    _db.execute('INSERT INTO history ($_columns) VALUES ($_marks)', _values(e));
     return _db.lastInsertRowId;
   });
 
@@ -326,7 +385,7 @@ class Store {
         }.entries) {
           _db.execute('INSERT OR REPLACE INTO settings VALUES (?, ?)', [key, jsonEncode(value)]);
         }
-        return true;
+        return _settingsSaved = true;
       }) ??
       false;
 

@@ -36,6 +36,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
           'History',
           line: all.isEmpty ? null : 'What was removed, why, and how to get it back',
         ),
+        if (model.store.notSaved case final why?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(why, style: mutedStyle),
+          ),
         Expanded(
           child: all.isEmpty
               ? const CenteredScroll(child: Text('Nothing has been removed yet', style: mutedStyle))

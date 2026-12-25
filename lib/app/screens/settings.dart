@@ -64,6 +64,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ? QuietButton('Scan again', icon: Icons.refresh, onPressed: model.scan)
               : null,
         ),
+        if (model.store.notSaved case final why?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(why, style: mutedStyle),
+          ),
         Expanded(
           child: SingleChildScrollView(
             child: Align(

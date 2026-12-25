@@ -140,5 +140,33 @@ void main() {
     expect(s.lastProblem, isNotNull);
     expect(s.loadSettings().staleDays, 90);
     expect(s.addHistory(entry('kept in memory')), isNotNull);
+    expect(s.notSaved, isNotNull);
+    expect(s.lastProblem, isNotNull, reason: 'a write to memory is not saved');
+    expect(s.retry(), isFalse);
+  });
+
+  test('when the place can be written to again, everything moves there', () {
+    final dir = tempDir().path;
+    final other = Store.open('$dir/app');
+    other
+      ..addHistory(entry('from before'))
+      ..saveSettings(const Settings(staleDays: 30, neverTouch: ['/h/a']))
+      ..close();
+    Directory('$dir/app').renameSync('$dir/away');
+    File('$dir/app').createSync(); // in the way
+    final s = Store.open('$dir/app');
+    addTearDown(() => s.close());
+    final id = s.addHistory(entry('in memory'))!;
+    s.saveSettings(const Settings(neverTouch: ['/h/b']));
+    expect(s.retry(), isFalse);
+    File('$dir/app').deleteSync();
+    Directory('$dir/away').renameSync('$dir/app');
+    expect(s.retry(), isTrue);
+    expect([s.notSaved, s.lastProblem], [null, null]);
+    expect(s.updateHistory(id, entry('changed after')), isTrue);
+    final again = Store.open('$dir/app');
+    addTearDown(again.close);
+    expect(again.history().map((e) => e.title), unorderedEquals(['from before', 'changed after']));
+    expect(again.loadSettings().neverTouch, unorderedEquals(['/h/a', '/h/b']));
   });
 }

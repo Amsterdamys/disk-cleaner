@@ -3,7 +3,6 @@ import 'dart:isolate';
 
 import '../disk/bulk_disk_reader.dart';
 import '../disk/disk_reader.dart';
-import '../disk/entry.dart';
 import '../disk/size.dart';
 import '../evidence/git_state.dart';
 import '../evidence/open_files.dart';
@@ -116,6 +115,7 @@ class Executor {
       ].fold(0, (a, b) => a + b);
     }
 
+    if (!dryRun && !store.retry()) _historyProblem = store.notSaved;
     final after = await platform.volumeFacts(home);
     return RunReport(
       freeBefore: before.free,
@@ -163,13 +163,15 @@ class Executor {
     return _open!;
   }
 
-  static Future<int> _measure(String path) => Isolate.run(() => sizeOf(BulkDiskReader(), path));
+  static Future<({int bytes, DateTime? newest})> _measure(String path) =>
+      Isolate.run(() => measureTree(BulkDiskReader(), path));
 
   /// Why [row] must not be carried out now; null when it may.
   Future<String?> _refusal(PlanRow row) async {
     final item = row.item.item;
     final method = row.action.method;
     final present = <String>[];
+    DateTime? newest;
     for (final path in row.action.paths) {
       final decision = guard.check(path, method);
       if (!decision.allowed) return decision.reason;
@@ -180,21 +182,31 @@ class Executor {
 
       // The folders above may have become links to somewhere else.
       final cut = path.lastIndexOf('/');
-      final parent = Directory(path.substring(0, cut)).resolveSymbolicLinksSync();
+      final above = path.substring(0, cut);
+      final parent = Directory(above).resolveSymbolicLinksSync();
       final real = guard.check('$parent${path.substring(cut)}', method);
       if (!real.allowed) return real.reason;
+      if (disk.stat(parent)?.device != entry.device) return 'another disk is mounted there';
 
+      final measured = await _measure(path);
+      if (measured.newest case final t? when newest == null || t.isAfter(newest)) newest = t;
       final planned = row.prints[path];
-      final now = Fingerprint.of(
-        disk,
-        path,
-        entry.type == EntryType.dir ? await _measure(path) : 0,
-      );
+      final now = Fingerprint.of(disk, path, measured.bytes);
       if (planned == null || now == null) return 'changed since the plan';
       final change = planned.changedSince(now);
       if (change != null) return change;
     }
     if (present.isEmpty) return null;
+
+    // What made it safe must still hold.
+    final when = item.tier.when[row.item.verdict.tier];
+    if (when != null && newest != null) {
+      final age = clock().difference(newest);
+      if (when.unchangedHours case final h? when age.inHours < h)
+        return 'something in it changed in the last $h hours';
+      if (when.unusedDays case final d? when age.inDays < d)
+        return 'something in it changed in the last $d days';
+    }
 
     final open = await _openFiles();
     if (!open.complete && row.item.verdict.tier != Tier.t2)
@@ -246,6 +258,7 @@ class Executor {
       freed: 0,
       restore: item.restore.text,
     );
+    store.retry(); // there may be room by now
     // Written before the first path and after each: a crash must not lose the way back.
     var id = _save(null, entry);
     final problems = <String>[];

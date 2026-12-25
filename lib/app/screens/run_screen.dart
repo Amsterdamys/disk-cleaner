@@ -125,7 +125,10 @@ class ReportScreen extends StatelessWidget {
         switch ((report.dryRun, r.row.undoable && !report.emptied)) {
           (true, true) => 'Would go to the Trash',
           (true, false) => 'Would be deleted',
-          (false, true) => 'In the Trash. You can restore it from History.',
+          (false, true) =>
+            report.historyProblem == null
+                ? 'In the Trash. You can restore it from History.'
+                : 'In the Trash.',
           (false, false) => 'Deleted',
         },
       ),

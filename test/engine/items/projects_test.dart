@@ -119,21 +119,40 @@ void main() {
     }
   });
 
-  test(
-    'a Python environment is found by its content, whatever its name and with no project file',
-    () async {
-      final items = await recogniseOn(
-        FakeDisk()
-          ..file('/h/code/lab/.venv-ocr/pyvenv.cfg', 100)
-          ..file('/h/code/lab/.venv-ocr/lib/python3/site-packages/big/pyproject.toml', 100)
-          ..file('/h/code/lab/.venv-ocr/lib/python3/site-packages/big/x', 2 * gb),
-      );
-      final b = items.byRule('project.build');
-      expect(b.title, 'lab: dependencies and build output');
-      expect(b.paths, ['/h/code/lab/.venv-ocr']);
-      expect(items, hasLength(1));
-    },
-  );
+  test('a Python environment on its own is no project: nothing says what was in it', () async {
+    final items = await recogniseOn(
+      FakeDisk()
+        ..file('/h/code/envs/ml/pyvenv.cfg', 100)
+        ..file('/h/code/envs/ml/lib/python3/site-packages/big/pyproject.toml', 100)
+        ..file('/h/code/envs/ml/lib/python3/site-packages/big/x', 2 * gb),
+    );
+    expect(items.map((i) => i.ruleId), isNot(contains('project.build')));
+    expect(
+      items.map((i) => i.ruleId),
+      isNot(contains('project.source')),
+      reason: 'packages in it are not projects either',
+    );
+    expect(items.every((i) => i.candidate), isTrue);
+  });
+
+  test('in a project it is build output, also as .venv-something', () async {
+    final items = await recogniseOn(
+      FakeDisk()
+        ..file('/h/code/lab/pyproject.toml', 100)
+        ..file('/h/code/lab/.venv-ocr/pyvenv.cfg', 100)
+        ..file('/h/code/lab/.venv-ocr/lib/python3/site-packages/big/x', 2 * gb)
+        ..file('/h/code/lab/special/pyvenv.cfg', 100)
+        ..file('/h/code/lab/special/x', 2 * gb),
+    );
+    expect(items.byRule('project.build').paths, ['/h/code/lab/.venv-ocr']);
+  });
+
+  test('a repository inside build output is checked before it goes', () async {
+    FakeDisk disk() => repo()..file('$shop/node_modules/x', 1 * gb);
+    expect((await recogniseOn(disk())).byRule('project.build').checkGit, isFalse);
+    final d = disk()..file('$shop/node_modules/fork/.git/HEAD', 100);
+    expect((await recogniseOn(d)).byRule('project.build').checkGit, isTrue);
+  });
 
   test('git is asked about a file inside an environment, which often ignores itself', () async {
     final d = repo()

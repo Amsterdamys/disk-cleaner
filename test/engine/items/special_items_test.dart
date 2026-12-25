@@ -60,4 +60,37 @@ void main() {
   test('an empty Trash is nothing', () async {
     expect(await recogniseOn(FakeDisk()..dir('/h/.Trash')), isEmpty);
   });
+
+  test(
+    'programs that tools install among the caches are your call, and stay with the rest',
+    () async {
+      final items = await recogniseOn(
+        FakeDisk()
+          ..file('/h/Library/Caches/pypoetry/virtualenvs/shop-py3/x', 900 * mb)
+          ..file('/h/Library/Caches/pypoetry/cache/x', 50 * mb)
+          ..file('/h/Library/Caches/pypoetry/other/x', 5 * mb)
+          ..file('/h/Library/Caches/ms-playwright/chromium-1/x', 500 * mb)
+          ..file('/h/Library/Caches/Cypress/13/x', 500 * mb),
+      );
+      for (final id in ['poetry.environments', 'test.browsers']) {
+        final found = items.where((i) => i.ruleId == id);
+        expect(found, isNotEmpty, reason: id);
+        expect(found.map((i) => i.tier.base).toSet(), {Tier.t2}, reason: id);
+        expect(found.map((i) => i.consequence), everyElement(isNot(contains('Nothing breaks'))));
+      }
+      expect(
+        items.where((i) => i.ruleId == 'test.browsers').expand((i) => i.paths),
+        unorderedEquals(['/h/Library/Caches/ms-playwright', '/h/Library/Caches/Cypress']),
+      );
+      for (final i in items.where((i) => i.tier.base == Tier.t0)) {
+        for (final p in i.actions.expand((a) => a.paths)) {
+          expect(
+            '/h/Library/Caches/pypoetry/virtualenvs'.startsWith(p),
+            isFalse,
+            reason: '${i.id} $p',
+          );
+        }
+      }
+    },
+  );
 }

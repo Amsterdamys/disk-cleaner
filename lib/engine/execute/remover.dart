@@ -1,6 +1,7 @@
 import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
+import 'package:path/path.dart' as p;
 
 import '../disk/bulk_disk_reader.dart';
 import '../disk/disk_reader.dart';
@@ -35,6 +36,8 @@ RemoveOutcome removeTree(String path, {bool contentsOnly = false, List<String> k
   final disk = BulkDiskReader();
   final top = disk.stat(path);
   if (top == null) return const RemoveOutcome(0, []);
+  // Another disk mounted here is not ours to empty.
+  if (disk.stat(p.dirname(path))?.device != top.device) return RemoveOutcome(0, [path]);
   final remover = _Remover(disk, top.device, keep.toSet());
   if (top.type != EntryType.dir) {
     remover.one(path, _unlink);

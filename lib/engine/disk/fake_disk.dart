@@ -90,4 +90,10 @@ class FakeDisk implements DiskReader {
 
   @override
   DiskEntry? stat(String path) => _entries[path];
+
+  /// Other ways to write a path.
+  final realPaths = <String, String>{};
+
+  @override
+  String? realPath(String path) => realPaths[path] ?? (_entries.containsKey(path) ? path : null);
 }

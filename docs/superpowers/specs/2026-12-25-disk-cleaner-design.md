@@ -609,7 +609,7 @@ marker:
 | `node_modules`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache` | `package.json` |
 | `target` | `Cargo.toml` or `pom.xml` |
 | `Pods` | `Podfile` |
-| `.venv`, `venv` | contains `pyvenv.cfg` |
+| `.venv`, `venv` and names that start so | contains `pyvenv.cfg`, inside a project; elsewhere it is unrecognised |
 | `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox` | any Python file or `pyproject.toml` |
 | `build`, `.gradle` | `build.gradle` or `build.gradle.kts` |
 | `.dart_tool`, `build` | `pubspec.yaml` |

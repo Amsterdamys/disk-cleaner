@@ -125,10 +125,10 @@ void _search(
 ) {
   if (known.contains(node)) return;
   if (node.name.endsWith('.app') || node.name == '.git') return;
+  if (node.markers.contains('pyvenv.cfg')) return; // the packages in it are no projects
   var project = inside;
   final repo = node.markers.contains('.git');
-  final holdsVenv = node.children.any((c) => c.markers.contains('pyvenv.cfg'));
-  if ((repo || (inside == null && (holdsVenv || node.markers.any(_manifests.containsKey)))) &&
+  if ((repo || (inside == null && node.markers.any(_manifests.containsKey))) &&
       !input.guard.isContainer(path)) {
     project = _Project(node, path);
     projects.add(project);
@@ -144,10 +144,15 @@ void _search(
   }
 }
 
+/// Python environments as projects name them. One with another name, or outside a project,
+/// may be the only record of what was installed in it.
+final _environment = RegExp(r'^\.?venv');
+
 /// The command that brings [folder] back, or null when it is not build output.
 String? _comesBackBy(DirNode parent, DirNode folder, bool inRepo) {
   final name = folder.name;
-  if (folder.markers.contains('pyvenv.cfg')) return 'create the environment again';
+  if (folder.markers.contains('pyvenv.cfg'))
+    return _environment.hasMatch(name) ? 'create the environment again' : null;
   if (_onlyIfIgnored.contains(name)) {
     if (!inRepo) return null;
     for (final m in _manifests.entries) {
@@ -207,6 +212,7 @@ Item _build(RecogniserInput input, _Project p, Map<String, int> sizes) {
     restore: RestoreInfo('In the project folder: ${commands.join(', ')}.', minutes: 5),
     tier: TierRule(Tier.t2, {Tier.t0: TierWhen(unusedDays: input.staleDays)}),
     lastUsed: idle,
+    checkGit: paths.any((path) => p.found[path]!.$1.repoBelow),
     evidence: [
       Evidence('The project was last changed ${formatAge(idle, input.now)}', 'file dates and git'),
       Evidence('Each folder sits beside the file it is made from', 'built-in rule project.build'),
@@ -236,7 +242,6 @@ Item _source(RecogniserInput input, _Project p, int bytes) => Item(
 );
 
 extension on _Project {
-  String get markersText => hasRepo
-      ? 'the folder .git'
-      : node.markers.firstWhere(_manifests.containsKey, orElse: () => 'a Python environment');
+  String get markersText =>
+      hasRepo ? 'the folder .git' : node.markers.firstWhere(_manifests.containsKey);
 }

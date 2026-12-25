@@ -1,3 +1,4 @@
+import 'package:disk_cleaner/engine/guard/decompose.dart';
 import 'package:disk_cleaner/engine/guard/guard.dart';
 import 'package:disk_cleaner/engine/items/item.dart';
 import 'package:disk_cleaner/engine/kb/paths.dart';
@@ -216,5 +217,14 @@ void main() {
     expect(g.isPersonalArea('/h/Documents/x'), isTrue);
     expect(g.isPersonalArea('/h/pictures/x/y'), isTrue);
     expect(g.isPersonalArea('/h/code/x'), isFalse);
+  });
+
+  test('Japanese and Korean names match in both spellings', () {
+    for (final (one, parts) in [
+      ('\u304C', '\u304B\u3099'), ('\u30D1', '\u30CF\u309A'), //
+      ('\uAC00', '\u1100\u1161'), ('\uD55C', '\u1112\u1161\u11AB'),
+    ]) {
+      expect(foldName(one), foldName(parts));
+    }
   });
 }

@@ -27,6 +27,19 @@ class DiskEntry {
 
   /// A placeholder for content that lives in the cloud.
   final bool dataless;
+
+  DiskEntry onDevice(int device) => DiskEntry(
+    name: name,
+    type: type,
+    allocated: allocated,
+    logical: logical,
+    modified: modified,
+    inode: inode,
+    linkCount: linkCount,
+    device: device,
+    owner: owner,
+    dataless: dataless,
+  );
 }
 
 class DirListing {

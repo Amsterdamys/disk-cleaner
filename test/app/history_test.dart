@@ -88,6 +88,18 @@ void main() {
     expect(find.textContaining('could not remove y'), findsOneWidget);
   });
 
+  testWidgets('says when it is kept only until the app is closed', (tester) async {
+    final h = Harness(store: Store.open('/dev/null/x'));
+    h.model
+      ..dismissProblem()
+      ..go(Screen.history);
+    await pumpApp(tester, h);
+    expect(find.textContaining('cannot be saved'), findsOneWidget);
+    h.model.go(Screen.settings);
+    await tester.pump();
+    expect(find.textContaining('cannot be saved'), findsOneWidget);
+  });
+
   for (final (size, scale) in fits) {
     testWidgets('fits $size at text size $scale', (tester) async {
       final h = await open(tester, [

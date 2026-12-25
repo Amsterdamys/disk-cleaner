@@ -227,4 +227,47 @@ void main() {
     await h2.model.scan();
     expect(h2.model.analysis, isNotNull);
   });
+
+  test('never touch keeps the real path, however it was typed', () async {
+    h.disk
+      ..dir('/private/tmp/keep')
+      ..realPaths['/tmp/keep'] = '/private/tmp/keep';
+    expect(await m().neverTouch('/tmp/keep'), isNull);
+    expect(m().settings.neverTouch, ['/private/tmp/keep']);
+  });
+
+  test('an old scan is read again before a plan is made or carried out', () async {
+    var time = now;
+    final h = Harness(clock: () => time);
+    await h.model.scan();
+    time = now.add(const Duration(hours: 2));
+    h.finished = time;
+    await h.model.prepare(h.model.goal);
+    expect([h.scans, h.model.plan != null, h.model.screen], [2, true, Screen.plan]);
+
+    time = now.add(const Duration(hours: 4));
+    h.finished = time;
+    await h.model.confirm();
+    expect([h.scans, h.runs], [3, <bool>[]]);
+    expect(h.model.problem, contains('look at the plan once more'));
+    await h.model.confirm();
+    expect(h.runs, [false]);
+  });
+
+  test('no fresh scan, no plan', () async {
+    var time = now;
+    final h = Harness(clock: () => time);
+    await h.model.scan();
+    time = now.add(const Duration(hours: 2));
+    h.failure = StateError('broken');
+    await h.model.prepare(h.model.goal);
+    expect(h.model.plan, isNull);
+    expect(h.model.problem, contains('broken'));
+  });
+
+  test('that nothing can be saved stays said after a scan', () async {
+    final h2 = Harness(store: Store.open('/dev/null/x'));
+    await h2.model.scan();
+    expect(h2.model.problem, contains('cannot be saved'));
+  });
 }

@@ -56,8 +56,8 @@ List<JudgedItem> exampleItems() => [
   ),
 ];
 
-Analysis exampleAnalysis([List<JudgedItem>? items]) => Analysis.of(
-  finished: now,
+Analysis exampleAnalysis([List<JudgedItem>? items, DateTime? finished]) => Analysis.of(
+  finished: finished ?? now,
   volume: VolumeFacts(total: 500 * gb, free: 38 * gb),
   items: (items ?? exampleItems())..sort((a, b) => b.item.bytes.compareTo(a.item.bytes)),
   tree: const [],
@@ -67,7 +67,7 @@ Analysis exampleAnalysis([List<JudgedItem>? items]) => Analysis.of(
 
 /// The app model with everything around it under the test's control.
 class Harness {
-  Harness({Store? store, bool access = true, List<JudgedItem>? items})
+  Harness({Store? store, bool access = true, List<JudgedItem>? items, DateTime Function()? clock})
     : store = store ?? Store.memory(),
       platform = FakePlatform(access: access),
       result = exampleAnalysis(items) {
@@ -77,7 +77,7 @@ class Harness {
       store: this.store,
       disk: disk,
       home: '/h',
-      clock: () => now,
+      clock: clock ?? () => now,
       analyse: (settings, volume, apps, {required onProgress, required cancel}) async {
         scans++;
         report = onProgress;
@@ -85,7 +85,7 @@ class Harness {
         await scanGate?.future;
         if (cancel.cancelled) throw ScanCancelled();
         if (failure != null) throw failure!;
-        return result;
+        return finished == null ? result : exampleAnalysis(null, finished);
       },
       run: (settings, plan, {required dryRun, required onProgress}) async {
         runs.add(dryRun);
@@ -113,6 +113,9 @@ class Harness {
   late final AppModel model;
   Analysis result;
   Object? failure;
+
+  /// When set, a scan gives the example things, read at this time.
+  DateTime? finished;
   Completer<void>? scanGate, runGate;
   RunReport Function(Plan plan, bool dryRun)? runResult;
   late void Function(ScanProgress) report;

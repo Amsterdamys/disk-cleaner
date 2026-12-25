@@ -246,6 +246,11 @@ void main() {
     };
     await tester.tap(find.text('Remove 39.1 GB'));
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('restore it from History'),
+      findsNothing,
+      reason: 'it is not in there',
+    );
     for (final text in [
       '3.0 GB freed',
       '38.0 GB free before, 41.0 GB now',

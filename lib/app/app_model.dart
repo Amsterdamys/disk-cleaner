@@ -152,7 +152,7 @@ class AppModel extends ChangeNotifier {
   Future<void> _runScan() async {
     final cancel = _cancel = CancelToken();
     scanning = const ScanProgress(0, '');
-    problem = null;
+    if (store.notSaved == null || problem != store.notSaved) problem = null;
     needsScan = false;
     _changed();
     try {
@@ -172,6 +172,7 @@ class AppModel extends ChangeNotifier {
         cancel: cancel,
       );
       analysis = result;
+      _saveAgain();
       problem = result.historyProblem ?? problem;
       if (!removing && plan != null) plan = _samePlan(plan!, result);
     } on ScanCancelled {
@@ -188,13 +189,32 @@ class AppModel extends ChangeNotifier {
 
   void cancelScan() => _cancel?.cancel();
 
+  /// Moves history and settings to the disk when they were only in memory until now.
+  void _saveAgain() {
+    final was = store.notSaved;
+    if (was == null || !store.retry()) return;
+    if (problem == was) problem = null;
+    settings = store.loadSettings();
+    history = store.history();
+  }
+
+  /// Things change: what was read longer ago is not a ground to remove anything.
+  static const _fresh = Duration(hours: 1);
+  bool get _old => analysis == null || clock().difference(analysis!.finished) > _fresh;
+
+  Future<bool> _readAgain() async {
+    go(Screen.overview);
+    await (_scan ?? scan());
+    return !_old;
+  }
+
   // The plan
 
   /// Prepares a plan that frees [goal] bytes; 0 means everything safe.
-  void prepare(int goal) {
-    final a = analysis;
-    if (a == null || removing) return;
-    plan = makePlan(a.items, goal, disk, clock());
+  Future<void> prepare(int goal) async {
+    if (analysis == null || removing) return;
+    if (_old && !await _readAgain()) return;
+    plan = makePlan(analysis!.items, goal, disk, clock());
     report = null;
     go(Screen.plan);
   }
@@ -261,6 +281,14 @@ class AppModel extends ChangeNotifier {
   Future<void> confirm({bool dryRun = false}) async {
     final p = plan;
     if (p == null || removing || p.selected.isEmpty) return;
+    if (!dryRun && _old) {
+      if (!await _readAgain()) return;
+      screen = Screen.plan;
+      return say(
+        'The disk was read more than an hour ago, so it was read again. Nothing was removed; '
+        'please look at the plan once more.',
+      );
+    }
     running = (done: 0, total: p.selected.length, title: '', dryRun: dryRun);
     report = null;
     screen = Screen.plan;
@@ -285,6 +313,7 @@ class AppModel extends ChangeNotifier {
     running = null;
     if (dryRun) return _changed();
     plan = null;
+    _saveAgain();
     reloadHistory();
     unawaited(scan());
   }
@@ -373,7 +402,9 @@ class AppModel extends ChangeNotifier {
     if (!p.startsWith('/') || parts.contains('..') || parts.contains('.'))
       return 'Give the full path, starting with / or ~/.';
     if (p == '/') return 'That is the whole disk.';
-    if (disk.stat(p) == null) return 'There is nothing at $p.';
+    final real = disk.realPath(p);
+    if (real == null) return 'There is nothing at $p.';
+    p = real; // as the scan and the Guard will meet it
     if (settings.neverTouch.contains(p)) return null;
 
     final scanWasDue = needsScan;

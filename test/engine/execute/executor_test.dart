@@ -328,6 +328,61 @@ void main() {
     expect(r.historyProblem, contains('full'));
   });
 
+  test('a store that is only in memory is said in the report', () async {
+    w.store = Store.open('/dev/null/x');
+    addTearDown(w.store.close);
+    final r = await w.go(w.plan([w.thing('phone', cls: ItemClass.state, tier: Tier.t1)]));
+    expect(r.historyProblem, contains('cannot be saved'));
+  });
+
+  test('safe because unchanged for a day: not when something in it is newer now', () async {
+    JudgedItem scratch(String name) {
+      writeBytes(
+        '${w.home}/code/$name/f',
+        900000,
+      ).setLastModifiedSync(DateTime.now().subtract(const Duration(days: 3)));
+      return judged(
+        item(
+          name,
+          paths: ['${w.home}/code/$name'],
+          size: 900 / 1e6,
+          tier: const TierRule(Tier.t2, {Tier.t0: TierWhen(unchangedHours: 24)}),
+        ),
+        Tier.t0,
+      );
+    }
+
+    final p = w.plan([scratch('still'), scratch('busy')]);
+    writeBytes('${w.home}/code/busy/sub/new', 1000);
+    final r = await w.go(p);
+    expect(
+      {for (final x in r.rows) x.row.item.item.title: x.skipped},
+      {'still': null, 'busy': 'something in it changed in the last 24 hours'},
+    );
+    expect([w.exists('still'), w.exists('busy')], [false, true]);
+  });
+
+  test('not used for 90 days: not when something in it is newer now', () async {
+    writeBytes(
+      '${w.home}/code/dev/f',
+      900000,
+    ).setLastModifiedSync(DateTime.now().subtract(const Duration(days: 200)));
+    final p = w.plan([
+      judged(
+        item(
+          'dev',
+          cls: ItemClass.state,
+          paths: ['${w.home}/code/dev'],
+          size: 900 / 1e6,
+          tier: const TierRule(Tier.t2, {Tier.t1: TierWhen(unusedDays: 90)}),
+        ),
+        Tier.t1,
+      ),
+    ]);
+    writeBytes('${w.home}/code/dev/log', 10);
+    await refused(p, 'something in it changed in the last 90 days', 'dev');
+  });
+
   test('empty at the end removes only what this run trashed', () async {
     writeBytes('${w.home}/.Trash/older', 10);
     final p = w.plan([w.thing('phone', cls: ItemClass.state, tier: Tier.t1)])..emptyAtEnd = true;

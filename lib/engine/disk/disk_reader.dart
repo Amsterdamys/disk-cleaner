@@ -6,4 +6,8 @@ abstract interface class DiskReader {
 
   /// Null when nothing is there. Describes a link itself, never its target.
   DiskEntry? stat(String path);
+
+  /// Where [path] really is: links followed, each name as the disk spells it. Null when
+  /// nothing is there.
+  String? realPath(String path);
 }

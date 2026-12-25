@@ -105,4 +105,16 @@ void main() {
     final again = reader.stat(f.path)!;
     expect([again.inode, again.allocated, again.modified], [e.inode, e.allocated, e.modified]);
   });
+
+  test('the real path: links followed, spelled as the disk spells it', () {
+    final d = tempDir().path;
+    // か and a mark, as some tools write it, next to the one-character form.
+    writeBytes('$d/Keep/\u304B\u3099/x', 1);
+    Link('$d/l').createSync('$d/Keep');
+    final disk = BulkDiskReader();
+    expect(disk.realPath('$d/l/\u304C'), '$d/Keep/\u304B\u3099');
+    expect(disk.realPath('$d/keep'), '$d/Keep');
+    expect(disk.realPath('$d/none'), isNull);
+    expect(disk.realPath('/tmp'), '/private/tmp');
+  });
 }

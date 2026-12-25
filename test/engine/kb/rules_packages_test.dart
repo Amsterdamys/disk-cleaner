@@ -15,7 +15,7 @@ void main() {
     'bun.cache': ['/h/.bun/install/cache'],
     'pip.cache': ['/h/Library/Caches/pip'],
     'uv.cache': ['/h/.cache/uv'],
-    'poetry.cache': ['/h/Library/Caches/pypoetry'],
+    'poetry.cache': ['/h/Library/Caches/pypoetry/cache', '/h/Library/Caches/pypoetry/artifacts'],
     'go.modcache': ['/h/go/pkg/mod'],
     'go.buildcache': ['/h/Library/Caches/go-build'],
     'cargo.registry': ['/h/.cargo/registry', '/h/.cargo/git'],
