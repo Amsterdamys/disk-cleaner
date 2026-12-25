@@ -49,4 +49,7 @@ class MacosPlatform implements PlatformServices {
 
   @override
   Future<void> reveal(String path) => _channel.invokeMethod<void>('reveal', {'path': path});
+
+  @override
+  Future<String?> chooseFolder() => _channel.invokeMethod<String>('chooseFolder');
 }

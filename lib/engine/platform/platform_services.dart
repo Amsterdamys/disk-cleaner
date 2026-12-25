@@ -28,4 +28,7 @@ abstract interface class PlatformServices {
   Future<bool> fullDiskAccess();
   Future<void> openFullDiskAccessSettings();
   Future<void> reveal(String path);
+
+  /// Lets the person pick a folder; null when they changed their mind.
+  Future<String?> chooseFolder();
 }

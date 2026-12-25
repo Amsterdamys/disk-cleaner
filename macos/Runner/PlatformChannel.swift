@@ -48,6 +48,13 @@ enum PlatformChannel {
       case "reveal":
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: text("path"))])
         result(nil)
+      case "chooseFolder":
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.showsHiddenFiles = true
+        panel.prompt = "Never touch"
+        panel.begin { answer in result(answer == .OK ? panel.url?.path : nil) }
       default:
         result(FlutterMethodNotImplemented)
       }

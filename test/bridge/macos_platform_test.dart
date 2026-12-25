@@ -33,6 +33,13 @@ void main() {
     expect([r.location, r.error], [null, 'No permission']);
   });
 
+  test('choosing a folder, or not', () async {
+    answer((_) => '/h/x');
+    expect(await p.chooseFolder(), '/h/x');
+    answer((_) => null);
+    expect(await p.chooseFolder(), isNull);
+  });
+
   test('restore', () async {
     answer((_) => null);
     expect(await p.restore('/h/.Trash/x', '/h/x'), isNull);

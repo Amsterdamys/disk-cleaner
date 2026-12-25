@@ -57,4 +57,8 @@ class FakePlatform implements PlatformServices {
   Future<void> openFullDiskAccessSettings() async => settingsOpened++;
   @override
   Future<void> reveal(String path) async => revealed.add(path);
+
+  String? chosen;
+  @override
+  Future<String?> chooseFolder() async => chosen;
 }
