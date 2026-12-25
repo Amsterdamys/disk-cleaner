@@ -38,13 +38,17 @@ double painPerGb(JudgedItem judged, ItemAction action, DateTime now) {
   return cls * use * restore / (action.bytes < 1 ? 1 : action.bytes) * 1e9;
 }
 
+/// The smaller of an item's actions: the plan tries that first.
+ItemAction? defaultAction(Item item) =>
+    item.actions.isEmpty ? null : item.actions.reduce((a, b) => b.bytes < a.bytes ? b : a);
+
 /// A row for everything that may go. Ticks what is safe, then what is likely fine, until
 /// [goal] is reached; with no goal, everything safe. Never ticks what only a person can judge.
 Plan makePlan(List<JudgedItem> items, int goal, DiskReader disk, DateTime now) {
   final rows = <Tier, List<(double, PlanRow)>>{Tier.t0: [], Tier.t1: [], Tier.t2: []};
   for (final j in items) {
     if (j.verdict.tier == Tier.notOffered || j.item.actions.isEmpty) continue;
-    final action = j.item.actions.reduce((a, b) => b.bytes < a.bytes ? b : a);
+    final action = defaultAction(j.item)!;
     rows[j.verdict.tier]!.add((painPerGb(j, action, now), makeRow(j, action, disk)));
   }
   rows[Tier.t0]!.sort((a, b) => b.$2.action.bytes.compareTo(a.$2.action.bytes));

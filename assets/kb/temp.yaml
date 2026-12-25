@@ -38,6 +38,21 @@ rules:
         method: delete_contents
     tier: { default: T0 }
 
+  - id: tmp.usercache.macos
+    title: "System cache of com.apple.{name}"
+    category: "Temp and crash files"
+    owner: { id: macos, name: "macOS" }
+    match:
+      path: "$CACHE/com.apple.{name}"
+    class: cache
+    what: "Files that a part of macOS (com.apple.{name}) keeps in the system cache folder so that it runs faster."
+    consequence: "macOS makes it again, but something may be slow or look wrong until then."
+    restore: { text: "Nothing to do: macOS fills it again by itself.", minutes: 1 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T2 }
   - id: crash.reports
     title: "Crash reports"
     category: "Temp and crash files"

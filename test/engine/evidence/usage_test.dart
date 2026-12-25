@@ -12,4 +12,15 @@ void main() {
     expect(runningOwner('com.apple.other', apps), isNull);
     expect(runningOwner('.x', apps), isNull);
   });
+
+  test('knows a folder named after the maker of a running app', () {
+    const apps = [
+      RunningApp('com.google.Chrome', 'Google Chrome'),
+      RunningApp('com.vendor.x', 'X'),
+    ];
+    expect(runningOwner('Google', apps)?.name, 'Google Chrome');
+    expect(runningOwner('Vendor', apps)?.name, 'X');
+    expect(runningOwner('com', apps), isNull);
+    expect(runningOwner('Goo', apps), isNull);
+  });
 }

@@ -21,10 +21,13 @@ const testVariables = {
 Future<ScanResult> scanFake(FakeDisk d) => Scanner(() => d, isolates: 0).scan(scanRoots('/h'));
 
 /// The app's own rule files.
-RuleSet realRules([Map<String, String> variables = testVariables]) => loadRules({
+Map<String, String> ruleTexts() => {
   for (final f in Directory('assets/kb').listSync().whereType<File>())
     if (f.path.endsWith('.yaml')) f.uri.pathSegments.last: f.readAsStringSync(),
-}, variables);
+};
+
+RuleSet realRules([Map<String, String> variables = testVariables]) =>
+    loadRules(ruleTexts(), variables);
 
 Rule rule(String id) => realRules().rules.singleWhere((r) => r.id == id);
 

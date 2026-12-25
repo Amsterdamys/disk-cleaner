@@ -119,6 +119,40 @@ void main() {
     }
   });
 
+  test(
+    'a Python environment is found by its content, whatever its name and with no project file',
+    () async {
+      final items = await recogniseOn(
+        FakeDisk()
+          ..file('/h/code/lab/.venv-ocr/pyvenv.cfg', 100)
+          ..file('/h/code/lab/.venv-ocr/lib/python3/site-packages/big/pyproject.toml', 100)
+          ..file('/h/code/lab/.venv-ocr/lib/python3/site-packages/big/x', 2 * gb),
+      );
+      final b = items.byRule('project.build');
+      expect(b.title, 'lab: dependencies and build output');
+      expect(b.paths, ['/h/code/lab/.venv-ocr']);
+      expect(items, hasLength(1));
+    },
+  );
+
+  test('git is asked about a file inside an environment, which often ignores itself', () async {
+    final d = repo()
+      ..file('$shop/venv/pyvenv.cfg', 100)
+      ..file('$shop/venv/x', 1 * gb);
+    final items = await recogniseOn(d, run: FakeGit(tracked: {'$shop/venv'}));
+    expect(items.byRule('project.build').paths, ['$shop/venv']);
+  });
+
+  test('packages in a cache are not projects', () async {
+    final items = await recogniseOn(
+      FakeDisk()
+        ..file('/h/go/pkg/mod/example.com/pdf@v1/go.mod', 100)
+        ..file('/h/go/pkg/mod/example.com/pdf@v1/x', 1 * gb),
+    );
+    expect(items.map((i) => i.ruleId), ['go.modcache']);
+    expect(items.single.actions.single.paths, ['/h/go/pkg/mod']);
+  });
+
   test('idle comes from entries, .git/HEAD and .git/index', () async {
     Future<DateTime?> idle(FakeDisk d) async =>
         (await recogniseOn(d..file('$shop/node_modules/x', 1 * gb)))

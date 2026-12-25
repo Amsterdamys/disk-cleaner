@@ -97,6 +97,11 @@ void main() {
     expect(i.title, 'Claude Code conversations: www-app');
   });
 
+  test('conversations that began in the home folder have a readable name', () async {
+    final items = await recogniseOn(FakeDisk()..file('/h/.claude/projects/-h/1.jsonl', 3 * mb));
+    expect(items.single.title, 'Claude Code conversations: home folder');
+  });
+
   test('editor history inside a cache folder is kept', () async {
     const j = '/h/Library/Caches/JetBrains';
     final items = await recogniseOn(
@@ -154,7 +159,7 @@ void main() {
     final items = await recogniseOn(
       FakeDisk()
         ..file('/h/.npm/_cacache/x', 1 * gb)
-        ..file('/h/.pub-cache/x', 2 * gb),
+        ..file('/h/.pub-cache/hosted/x', 2 * gb),
     );
     expect(items.map((i) => i.ruleId), ['pub.cache', 'npm.cache']);
     expect(items.first.evidence, isNotEmpty);

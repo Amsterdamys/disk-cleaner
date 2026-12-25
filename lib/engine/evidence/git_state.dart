@@ -84,5 +84,5 @@ Future<Set<String>> ignoredByGit(ProcessRunner run, String repo, List<String> pa
   final tracked = await run.run('git', ['ls-files', '-z', '--full-name', '--', ...out], cwd: repo);
   if (!tracked.ok) return {};
   final files = tracked.stdout.split('\u0000').where((f) => f.isNotEmpty).toList();
-  return out.where((p) => !files.any((f) => '$repo/$f'.startsWith('$p/'))).toSet();
+  return out.where((p) => !files.any((f) => '$repo/$f/'.startsWith('$p/'))).toSet();
 }

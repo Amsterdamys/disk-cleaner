@@ -32,6 +32,17 @@ void main() {
     expect(rule('tmp.usercache').held.ownerRunning, isTrue);
   });
 
+  test('system caches of macOS itself are your call', () async {
+    const c = '/private/var/folders/xx/yy/C';
+    final m = await matchAll(FakeDisk()..file('$c/com.apple.metal/x', 5 * mb));
+    expect(m.keys, unorderedEquals(['tmp.usercache', 'tmp.usercache.macos']));
+    expect(rule('tmp.usercache.macos').tier.base, Tier.t2);
+    expect(
+      rule('tmp.usercache.macos').patterns.single.literalLength,
+      greaterThan(rule('tmp.usercache').patterns.single.literalLength),
+    );
+  });
+
   test('crash reports and core dumps', () async {
     final m = await matchAll(
       FakeDisk()

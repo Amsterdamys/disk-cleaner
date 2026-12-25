@@ -61,25 +61,26 @@ class _Project {
   final found = <String, (DirNode, String)>{};
 }
 
-Future<List<Claim>> projectClaims(RecogniserInput input, Claims claims, List<Item> items) async {
+/// Looks for projects everywhere but in [known]: folders that belong to a rule.
+Future<List<Claim>> projectClaims(
+  RecogniserInput input,
+  Claims claims,
+  List<Item> items,
+  Set<DirNode> known,
+) async {
   final projects = <_Project>[];
   final home = input.scan.find(input.paths.home);
   if (home != null) {
     for (final c in home.children) {
       if (c.name.startsWith('.') || c.name == 'Library') continue;
-      _search(input, c, '${input.paths.home}/${c.name}', null, projects);
+      _search(input, c, '${input.paths.home}/${c.name}', null, projects, known);
     }
   }
 
   final out = <Claim>[];
   await Future.wait([
     for (final p in projects)
-      if (p.hasRepo && p.found.isNotEmpty)
-        ignoredByGit(
-          input.run,
-          p.path,
-          p.found.keys.toList(),
-        ).then((ignored) => p.found.removeWhere((path, _) => !ignored.contains(path))),
+      if (p.hasRepo && p.found.isNotEmpty) _dropTracked(input, p),
   ]);
   for (final p in projects) {
     claims.projects.add(p.node);
@@ -103,17 +104,31 @@ Future<List<Claim>> projectClaims(RecogniserInput input, Claims claims, List<Ite
   return out;
 }
 
+/// Keeps only what git ignores.
+Future<void> _dropTracked(RecogniserInput input, _Project p) async {
+  // An environment often holds a .gitignore for itself: then its files are ignored, not it.
+  final ask = {
+    for (final MapEntry(key: path, value: (node, _)) in p.found.entries)
+      path: node.markers.contains('pyvenv.cfg') ? '$path/pyvenv.cfg' : path,
+  };
+  final ignored = await ignoredByGit(input.run, p.path, ask.values.toList());
+  p.found.removeWhere((path, _) => !ignored.contains(ask[path]));
+}
+
 void _search(
   RecogniserInput input,
   DirNode node,
   String path,
   _Project? inside,
   List<_Project> projects,
+  Set<DirNode> known,
 ) {
+  if (known.contains(node)) return;
   if (node.name.endsWith('.app') || node.name == '.git') return;
   var project = inside;
   final repo = node.markers.contains('.git');
-  if ((repo || (inside == null && node.markers.any(_manifests.containsKey))) &&
+  final holdsVenv = node.children.any((c) => c.markers.contains('pyvenv.cfg'));
+  if ((repo || (inside == null && (holdsVenv || node.markers.any(_manifests.containsKey)))) &&
       !input.guard.isContainer(path)) {
     project = _Project(node, path);
     projects.add(project);
@@ -124,7 +139,7 @@ void _search(
     if (back != null) {
       project!.found[childPath] = (c, back);
     } else {
-      _search(input, c, childPath, project, projects);
+      _search(input, c, childPath, project, projects, known);
     }
   }
 }
@@ -132,8 +147,7 @@ void _search(
 /// The command that brings [folder] back, or null when it is not build output.
 String? _comesBackBy(DirNode parent, DirNode folder, bool inRepo) {
   final name = folder.name;
-  if (name == '.venv' || name == 'venv')
-    return folder.markers.contains('pyvenv.cfg') ? 'create the environment again' : null;
+  if (folder.markers.contains('pyvenv.cfg')) return 'create the environment again';
   if (_onlyIfIgnored.contains(name)) {
     if (!inRepo) return null;
     for (final m in _manifests.entries) {
@@ -222,6 +236,7 @@ Item _source(RecogniserInput input, _Project p, int bytes) => Item(
 );
 
 extension on _Project {
-  String get markersText =>
-      hasRepo ? 'the folder .git' : node.markers.firstWhere(_manifests.containsKey);
+  String get markersText => hasRepo
+      ? 'the folder .git'
+      : node.markers.firstWhere(_manifests.containsKey, orElse: () => 'a Python environment');
 }

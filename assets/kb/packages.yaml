@@ -255,11 +255,15 @@ rules:
     category: "Package manager caches"
     owner: { id: pub, name: "Dart" }
     match:
-      path: "~/.pub-cache"
+      path:
+        - "~/.pub-cache/hosted"
+        - "~/.pub-cache/hosted-hashes"
+        - "~/.pub-cache/git"
     class: download
     what: "Packages that Dart downloaded and keeps so that the next install is faster."
     consequence: "Nothing breaks. The next install or build downloads what it needs again."
     restore: { text: "Nothing to do: Dart fills it again by itself.", minutes: 5 }
+    group: all
     actions:
       - id: clear
         label: "Empty it"

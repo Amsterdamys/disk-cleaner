@@ -62,10 +62,11 @@ class Claim {
 Future<List<Item>> recognise(RecogniserInput input) async {
   final claims = Claims();
   final items = <Item>[];
+  final byRule = _ruleClaims(input, claims, items).toList();
   final wanted = <Claim>[
-    ..._ruleClaims(input, claims, items),
+    ...byRule,
     ...cacheClaims(input, claims, items),
-    ...await projectClaims(input, claims, items),
+    ...await projectClaims(input, claims, items, {for (final c in byRule) ?c.match.node}),
   ];
   final best = <String, Claim>{};
   for (final c in wanted) {
@@ -198,7 +199,9 @@ Item _itemOf(RecogniserInput input, Claims claims, Rule rule, List<(PathMatch, i
 
 /// Claude Code names a project folder after its path, with dashes.
 String _readable(String name, String home) {
-  final prefix = '${home.replaceAll('/', '-')}-';
+  final homeName = home.replaceAll('/', '-');
+  if (name == homeName) return 'home folder';
+  final prefix = '$homeName-';
   return name.startsWith(prefix) ? name.substring(prefix.length) : name;
 }
 
