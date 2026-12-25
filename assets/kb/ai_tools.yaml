@@ -1,0 +1,87 @@
+# Data of AI coding tools.
+version: 1
+rules:
+  - id: ai.claude.scratch
+    title: "Claude Code scratch folder: {session}"
+    category: "AI coding tools"
+    owner: { id: claude-code, name: "Claude Code" }
+    match:
+      path:
+        - "/private/tmp/claude-*/s/{session}"
+        - "/private/tmp/claude-*/{project}/{session}"
+    class: cache
+    what: "Temporary files that Claude Code wrote while it worked in one session."
+    consequence: "Nothing breaks if the session has ended."
+    restore: { text: "Cannot be brought back; a new session makes its own.", minutes: 0 }
+    check_git: true
+    actions:
+      - id: delete
+        label: "Delete it"
+        method: delete
+    tier: { default: none, T0_when: { unchanged_hours: 24, owned_by_user: true } }
+
+  - id: ai.claude.sessions
+    title: "Claude Code conversations: {project}"
+    category: "AI coding tools"
+    owner: { id: claude-code, name: "Claude Code" }
+    match:
+      path: "~/.claude*/projects/{project}"
+    class: state
+    what: "Saved conversations of Claude Code for one project. Its saved notes (the memory folder) always stay."
+    consequence: "These conversations can no longer be continued or searched."
+    restore: { text: "Restore them from the Trash.", minutes: 1, data_lost: true }
+    actions:
+      - id: trash
+        label: "Move the conversations to the Trash"
+        method: trash
+        paths: ["*"]
+        keep: ["memory"]
+    tier: { default: T2, T1_when: { unused_days: 90 } }
+
+  - id: ai.codex.sessions
+    title: "Codex conversations: {year}-{month}"
+    category: "AI coding tools"
+    owner: { id: codex, name: "Codex" }
+    match:
+      path: "~/.codex/sessions/{year}/{month}"
+    class: state
+    what: "Saved conversations of Codex from one month."
+    consequence: "These conversations can no longer be continued or searched."
+    restore: { text: "Restore them from the Trash.", minutes: 1, data_lost: true }
+    actions:
+      - id: trash
+        label: "Move them to the Trash"
+        method: trash
+    tier: { default: T2, T1_when: { unused_days: 90 } }
+
+  - id: ai.codex.history
+    title: "Codex databases"
+    category: "AI coding tools"
+    owner: { id: codex, name: "Codex" }
+    match:
+      path: "~/.codex/*.sqlite*"
+    class: state
+    what: "Databases in which Codex keeps its history, notes and settings."
+    consequence: "Codex would lose its history and may not start properly, so this is not offered."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    group: all
+    tier: { default: none }
+
+  - id: ai.cursor.cache
+    title: "Cursor caches"
+    category: "AI coding tools"
+    owner: { id: cursor, name: "Cursor" }
+    match:
+      path: "~/Library/Application Support/Cursor/{Cache,CachedData,Code Cache,GPUCache}"
+    class: cache
+    what: "Files that Cursor keeps so that it starts and runs faster."
+    consequence: "Nothing breaks. Cursor may start slower once."
+    restore: { text: "Nothing to do: Cursor fills it again by itself.", minutes: 1 }
+    group: all
+    in_use:
+      - owner_running: true
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }

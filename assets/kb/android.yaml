@@ -1,0 +1,27 @@
+# Android emulator devices.
+version: 1
+rules:
+  - id: android.avd
+    title: "Android emulator: {name}"
+    category: "Android emulators and SDK"
+    owner: { id: android-emulator, name: "Android Studio" }
+    match:
+      path: "~/.android/avd/{name}.avd"
+      also: ["~/.android/avd/{name}.ini"]
+    class: state
+    what: "The storage and saved snapshots of the Android emulator device “{name}”."
+    consequence: "The device and everything installed in it are gone."
+    restore: { text: "Create the device again in Android Studio.", minutes: 2, data_lost: true }
+    in_use:
+      - lock_files: ["hardware-qemu.ini.lock"]
+      - process: { name: "qemu-system-*", args_contain: "{name}" }
+    actions:
+      - id: wipe
+        label: "Wipe its data"
+        method: trash
+        paths: ["userdata-qemu.img*", "snapshots", "cache.img*"]
+      - id: delete
+        label: "Delete the device"
+        method: trash
+        paths: [".", "../{name}.ini"]
+    tier: { default: T2, T1_when: { unused_days: 90 } }

@@ -1,0 +1,218 @@
+# Things that need their own tool to be cleaned. For now they are named and sized only,
+# so that none of them shows up as an unknown large file.
+version: 1
+rules:
+  - id: docker.disk
+    title: "Docker data"
+    category: "Docker"
+    owner: { id: docker, name: "Docker" }
+    match:
+      path: "~/Library/Containers/com.docker.docker"
+    class: state
+    what: "Everything Docker keeps: images, containers, volumes and build cache, in one large disk file."
+    consequence: "Deleting the file would delete all containers and volumes. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: vm.orbstack
+    title: "OrbStack data"
+    category: "Docker"
+    owner: { id: orbstack, name: "OrbStack" }
+    match:
+      path:
+        - "~/.orbstack"
+        - "~/Library/Group Containers/*dev.orbstack*"
+    class: state
+    what: "Containers, images and Linux machines of OrbStack."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    group: all
+    tier: { default: none }
+
+  - id: vm.colima
+    title: "Colima and Lima machines"
+    category: "Virtual machines"
+    owner: { id: colima, name: "Colima" }
+    match:
+      path:
+        - "~/.colima"
+        - "~/.lima"
+    class: state
+    what: "Linux machines that run containers."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    group: all
+    tier: { default: none }
+
+  - id: sim.devices
+    title: "iOS simulator devices"
+    category: "iOS simulators"
+    owner: { id: xcode, name: "Xcode" }
+    match:
+      path: "~/Library/Developer/CoreSimulator/Devices"
+    class: state
+    what: "Simulated iPhones and iPads with the apps and data in them."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: homebrew
+    title: "Homebrew"
+    category: "Homebrew"
+    owner: { id: homebrew, name: "Homebrew" }
+    match:
+      path:
+        - "/opt/homebrew"
+        - "/usr/local/Homebrew"
+    class: state
+    what: "Command-line tools and libraries installed with Homebrew."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    group: all
+    tier: { default: none }
+
+  - id: app.bundle
+    title: "{app}"
+    category: "Apps"
+    owner: { id: app, name: "{app}" }
+    match:
+      path:
+        - "/Applications/{app}.app"
+        - "~/Applications/{app}.app"
+    class: state
+    what: "The app “{app}”."
+    consequence: "The app would be gone. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: android.sdk
+    title: "Android SDK"
+    category: "Android emulators and SDK"
+    owner: { id: android-sdk, name: "Android Studio" }
+    match:
+      path: "~/Library/Android/sdk"
+    class: state
+    what: "Tools and system images for building Android apps."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: vm.claude
+    title: "Claude virtual machine"
+    category: "Virtual machines"
+    owner: { id: claude, name: "Claude" }
+    match:
+      path: "~/Library/Application Support/Claude/vm_bundles"
+    class: state
+    what: "The Linux machine in which the Claude app runs its work."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: vm.parallels
+    title: "Parallels machine: {name}"
+    category: "Virtual machines"
+    owner: { id: parallels, name: "Parallels" }
+    match:
+      path: "~/Parallels/{name}.pvm"
+    class: state
+    what: "The virtual machine “{name}” with everything in it."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: vm.vbox
+    title: "VirtualBox machine: {name}"
+    category: "Virtual machines"
+    owner: { id: virtualbox, name: "VirtualBox" }
+    match:
+      path: "~/VirtualBox VMs/{name}"
+    class: state
+    what: "The virtual machine “{name}” with everything in it."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: vm.utm
+    title: "UTM machines"
+    category: "Virtual machines"
+    owner: { id: utm, name: "UTM" }
+    match:
+      path: "~/Library/Containers/com.utmapp.UTM"
+    class: state
+    what: "Virtual machines of the app UTM."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: models.ollama
+    title: "Ollama models"
+    category: "Local AI models"
+    owner: { id: ollama, name: "Ollama" }
+    match:
+      path: "~/.ollama/models"
+    class: state
+    what: "AI models that Ollama downloaded."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: models.lmstudio
+    title: "LM Studio models"
+    category: "Local AI models"
+    owner: { id: lmstudio, name: "LM Studio" }
+    match:
+      path: "~/.lmstudio"
+    class: state
+    what: "AI models and settings of LM Studio."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: models.hf
+    title: "Hugging Face models"
+    category: "Local AI models"
+    owner: { id: huggingface, name: "Hugging Face" }
+    match:
+      path: "~/.cache/huggingface"
+    class: state
+    what: "AI models and data sets downloaded from Hugging Face."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: toolchain.rust
+    title: "Rust versions"
+    category: "Language versions"
+    owner: { id: rustup, name: "Rust" }
+    match:
+      path: "~/.rustup"
+    class: state
+    what: "Installed versions of Rust."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: toolchain.node
+    title: "Node versions"
+    category: "Language versions"
+    owner: { id: nvm, name: "nvm" }
+    match:
+      path: "~/.nvm"
+    class: state
+    what: "Versions of Node installed with nvm."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }
+
+  - id: toolchain.python
+    title: "Python versions"
+    category: "Language versions"
+    owner: { id: pyenv, name: "pyenv" }
+    match:
+      path: "~/.pyenv"
+    class: state
+    what: "Versions of Python installed with pyenv."
+    consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }

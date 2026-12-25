@@ -1,0 +1,71 @@
+# Temporary files and crash reports.
+version: 1
+rules:
+  - id: tmp.private
+    title: "Temporary: {name}"
+    category: "Temp and crash files"
+    owner: { id: temp, name: "A program that ran on this Mac" }
+    match:
+      path:
+        - "/private/tmp/{name}"
+        - "$TMP/{name}"
+    class: cache
+    what: "Something a program put in the folder for temporary files."
+    consequence: "Nothing breaks: it has not changed for a day and no program has it open."
+    restore: { text: "Cannot be brought back; a program that needs it makes it again.", minutes: 0 }
+    check_git: true
+    actions:
+      - id: delete
+        label: "Delete it"
+        method: delete
+    tier: { default: none, T0_when: { unchanged_hours: 24, owned_by_user: true } }
+
+  - id: tmp.usercache
+    title: "System cache of {name}"
+    category: "Temp and crash files"
+    owner: { id: app-cache, name: "{name}" }
+    match:
+      path: "$CACHE/{name}"
+    class: cache
+    what: "Files that “{name}” keeps in the system cache folder so that it runs faster."
+    consequence: "Nothing breaks. The app may be slower once."
+    restore: { text: "Nothing to do: the app fills it again by itself.", minutes: 1 }
+    in_use:
+      - owner_running: true
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: crash.reports
+    title: "Crash reports"
+    category: "Temp and crash files"
+    owner: { id: macos, name: "macOS" }
+    match:
+      path: "~/Library/Logs/DiagnosticReports"
+    class: cache
+    what: "Reports that macOS wrote when apps crashed or hung."
+    consequence: "You can no longer send these reports to a developer."
+    restore: { text: "Cannot be brought back; new crashes write new reports.", minutes: 0 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: crash.cores
+    title: "Memory dump: {name}"
+    category: "Temp and crash files"
+    owner: { id: macos, name: "macOS" }
+    match:
+      path: "/cores/{name}"
+    class: cache
+    what: "A copy of a program’s memory from the moment it crashed."
+    consequence: "You can no longer examine that crash."
+    restore: { text: "Cannot be brought back.", minutes: 0 }
+    actions:
+      - id: delete
+        label: "Delete it"
+        method: delete
+    tier: { default: none, T0_when: { owned_by_user: true } }

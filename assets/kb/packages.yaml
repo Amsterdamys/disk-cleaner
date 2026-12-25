@@ -1,0 +1,304 @@
+# Caches of package managers and build tools. All of them fill up again by themselves.
+version: 1
+rules:
+  - id: sim.caches
+    title: "Simulator caches"
+    category: "iOS simulators"
+    owner: { id: xcode, name: "Xcode" }
+    match:
+      path: "~/Library/Developer/CoreSimulator/Caches"
+    class: cache
+    what: "Prepared system files that let iOS simulators start faster."
+    consequence: "Nothing breaks. The next build takes longer."
+    restore: { text: "Nothing to do: Xcode fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: gradle.caches
+    title: "Gradle caches"
+    category: "Package manager caches"
+    owner: { id: gradle, name: "Gradle" }
+    match:
+      path:
+        - "~/.gradle/caches"
+        - "~/.gradle/wrapper/dists"
+    class: download
+    what: "Packages that Gradle downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Gradle fills it again by itself.", minutes: 15 }
+    group: all
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: maven.repo
+    title: "Maven packages"
+    category: "Package manager caches"
+    owner: { id: maven, name: "Maven" }
+    match:
+      path: "~/.m2/repository"
+    class: download
+    what: "Packages that Maven downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Maven fills it again by itself.", minutes: 15 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: npm.cache
+    title: "npm cache"
+    category: "Package manager caches"
+    owner: { id: npm, name: "npm" }
+    match:
+      path: "~/.npm/_cacache"
+    class: download
+    what: "Packages that npm downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: npm fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: pnpm.store
+    title: "pnpm store"
+    category: "Package manager caches"
+    owner: { id: pnpm, name: "pnpm" }
+    match:
+      path: "$PNPM_STORE"
+    class: download
+    what: "Packages that pnpm downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: pnpm fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: yarn.cache
+    title: "Yarn cache"
+    category: "Package manager caches"
+    owner: { id: yarn, name: "Yarn" }
+    match:
+      path:
+        - "~/Library/Caches/Yarn"
+        - "~/.yarn/berry/cache"
+    class: download
+    what: "Packages that Yarn downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Yarn fills it again by itself.", minutes: 5 }
+    group: all
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: bun.cache
+    title: "Bun cache"
+    category: "Package manager caches"
+    owner: { id: bun, name: "Bun" }
+    match:
+      path: "~/.bun/install/cache"
+    class: download
+    what: "Packages that Bun downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Bun fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: pip.cache
+    title: "pip cache"
+    category: "Package manager caches"
+    owner: { id: pip, name: "pip" }
+    match:
+      path: "~/Library/Caches/pip"
+    class: download
+    what: "Packages that pip downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: pip fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: uv.cache
+    title: "uv cache"
+    category: "Package manager caches"
+    owner: { id: uv, name: "uv" }
+    match:
+      path: "~/.cache/uv"
+    class: download
+    what: "Packages that uv downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: uv fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: poetry.cache
+    title: "Poetry cache"
+    category: "Package manager caches"
+    owner: { id: poetry, name: "Poetry" }
+    match:
+      path: "~/Library/Caches/pypoetry"
+    class: download
+    what: "Packages that Poetry downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Poetry fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: go.modcache
+    title: "Go modules"
+    category: "Package manager caches"
+    owner: { id: go, name: "Go" }
+    match:
+      path: "$GOMODCACHE"
+    class: download
+    what: "Packages that Go downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Go fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: go.buildcache
+    title: "Go build cache"
+    category: "Package manager caches"
+    owner: { id: go, name: "Go" }
+    match:
+      path: "$GOCACHE"
+    class: build
+    what: "Compiled pieces of Go programs, kept so that the next build is faster."
+    consequence: "Nothing breaks. The next build takes longer."
+    restore: { text: "Nothing to do: Go fills it again by itself.", minutes: 10 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: cargo.registry
+    title: "Cargo packages"
+    category: "Package manager caches"
+    owner: { id: cargo, name: "Cargo" }
+    match:
+      path:
+        - "~/.cargo/registry"
+        - "~/.cargo/git"
+    class: download
+    what: "Packages that Cargo downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Cargo fills it again by itself.", minutes: 10 }
+    group: all
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: cocoapods.cache
+    title: "CocoaPods cache"
+    category: "Package manager caches"
+    owner: { id: cocoapods, name: "CocoaPods" }
+    match:
+      path: "~/Library/Caches/CocoaPods"
+    class: download
+    what: "Packages that CocoaPods downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: CocoaPods fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: composer.cache
+    title: "Composer cache"
+    category: "Package manager caches"
+    owner: { id: composer, name: "Composer" }
+    match:
+      path: "~/Library/Caches/composer"
+    class: download
+    what: "Packages that Composer downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Composer fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: pub.cache
+    title: "Dart and Flutter packages"
+    category: "Package manager caches"
+    owner: { id: pub, name: "Dart" }
+    match:
+      path: "~/.pub-cache"
+    class: download
+    what: "Packages that Dart downloaded and keeps so that the next install is faster."
+    consequence: "Nothing breaks. The next install or build downloads what it needs again."
+    restore: { text: "Nothing to do: Dart fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: user.cache.known
+    title: "Command-line tool caches"
+    category: "Package manager caches"
+    owner: { id: cache, name: "Command-line tools" }
+    match:
+      path:
+        - "~/.cache/pip"
+        - "~/.cache/go-build"
+        - "~/.cache/gh"
+    class: cache
+    what: "Files that command-line tools keep so that they run faster."
+    consequence: "Nothing breaks. The next build takes longer."
+    restore: { text: "Nothing to do: a command-line tool fills it again by itself.", minutes: 5 }
+    group: all
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
+  - id: user.cache
+    title: "Tool cache: {name}"
+    category: "Package manager caches"
+    owner: { id: cache, name: "{name}" }
+    match:
+      path: "~/.cache/{name}"
+      contains: CACHEDIR.TAG
+    class: cache
+    what: "Files that the tool “{name}” keeps so that it runs faster. The tool itself marked the folder as a cache."
+    consequence: "Nothing breaks. The tool may be slower the next time."
+    restore: { text: "Nothing to do: the tool fills it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Delete it"
+        method: delete
+    tier: { default: T0 }

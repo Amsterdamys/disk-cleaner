@@ -510,7 +510,7 @@ A rule:
   consequence: "The device and everything installed in it are gone."
   restore: { text: "Create the device again in Android Studio.", minutes: 2, data_lost: true }
   in_use:
-    - lock_files: ["*.lock"]           # relative to the match
+    - lock_files: ["hardware-qemu.ini.lock"]  # relative to the match; exists only while it runs
     - process: { name: "qemu-system-*", args_contain: "{name}" }
   last_used: { newest_mtime_of: ["*.img", "*.qcow2", "snapshots/**"] }
   actions:
