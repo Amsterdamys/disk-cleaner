@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app_model.dart';
 import 'screens/overview.dart';
+import 'screens/plan_screen.dart';
 import 'screens/what_can_go.dart';
 import 'theme.dart';
 import 'widgets/buttons.dart';
@@ -117,6 +118,7 @@ class Shell extends StatelessWidget {
   Widget _screen() => switch (model.screen) {
     Screen.overview => Overview(model),
     Screen.whatCanGo => WhatCanGo(model),
+    Screen.plan => PlanScreen(model),
     final s => Align(
       alignment: Alignment.topLeft,
       child: Text(_screens[s.index].$2, style: titleStyle),

@@ -331,7 +331,7 @@ void main() {
   test('empty at the end removes only what this run trashed', () async {
     writeBytes('${w.home}/.Trash/older', 10);
     final p = w.plan([w.thing('phone', cls: ItemClass.state, tier: Tier.t1)])..emptyAtEnd = true;
-    await w.go(p);
+    expect((await w.go(p)).emptied, isTrue);
     expect(Directory('${w.home}/.Trash').listSync().map((f) => f.path), ['${w.home}/.Trash/older']);
     final h = w.store.history().single;
     expect(h.trashed, isEmpty, reason: 'there is nothing left to restore');

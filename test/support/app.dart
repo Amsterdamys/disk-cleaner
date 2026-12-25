@@ -96,6 +96,7 @@ class Harness {
               freeBefore: 38 * gb,
               freeAfter: dryRun ? 38 * gb : 38 * gb + plan.atOnceBytes,
               dryRun: dryRun,
+              emptied: plan.emptyAtEnd,
               rows: [
                 for (final r in plan.selected)
                   RowResult(r, freed: dryRun || r.undoable ? 0 : r.action.bytes),

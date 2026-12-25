@@ -37,6 +37,7 @@ class RunReport {
     required this.freeAfter,
     required this.rows,
     required this.dryRun,
+    this.emptied = false,
     this.historyProblem,
     this.gap,
   });
@@ -44,6 +45,9 @@ class RunReport {
   final int freeBefore, freeAfter;
   final List<RowResult> rows;
   final bool dryRun;
+
+  /// What it put in the Trash was removed from there at the end.
+  final bool emptied;
   final String? historyProblem, gap;
 }
 
@@ -118,6 +122,7 @@ class Executor {
       freeAfter: after.free,
       rows: results,
       dryRun: dryRun,
+      emptied: !dryRun && plan.emptyAtEnd,
       historyProblem: _historyProblem,
       gap: dryRun
           ? null
