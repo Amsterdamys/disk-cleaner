@@ -13,3 +13,5 @@ build/
 **/Flutter/ephemeral/
 **/xcuserdata/
 **/DerivedData/
+# Pictures that a failed comparison leaves behind
+**/failures/
