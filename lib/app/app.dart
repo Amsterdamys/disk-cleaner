@@ -11,6 +11,7 @@ import 'theme.dart';
 import 'widgets/buttons.dart';
 import 'widgets/icon_tile.dart';
 import 'widgets/panel.dart';
+import 'widgets/scan_bar.dart';
 
 class DiskCleanerApp extends StatelessWidget {
   const DiskCleanerApp({super.key, required this.model});
@@ -101,6 +102,7 @@ class Shell extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (model.problem != null) _Problem(model),
+                              if (model.scanning != null) ScanBar(model),
                               Expanded(child: _screen()),
                             ],
                           ),

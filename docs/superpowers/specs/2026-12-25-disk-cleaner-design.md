@@ -196,6 +196,28 @@ short and respects Reduce Motion.
 results still visible); no AI connected; no Full Disk Access; nothing left to remove; goal not
 reachable; removal in progress; result, with any gap explained (§19); a tool not running.
 
+**What the first real use changed** (this wins over older text below):
+
+- **Words for the tiers:** T0 "Safe to remove", T1 "Probably safe", T2 "Check first", not offered
+  "Leave alone". Each has one sentence that says what it means.
+- **Plain categories:** on screen a category has a name and a sentence for someone who does not
+  know the tool behind it (`lib/app/plain.dart`). Names of tools stay in the details.
+- **Overview** opens with "What can go": the four tiers, and in each the categories with their
+  size. "Biggest" and "Folders" are the other two views.
+- **What can go** lists tiers, then categories, then things. A category has a card of its own and
+  one button that adds all of it to the plan.
+- **An unknown thing** is named after its place: "Data of X", "hf in some-project". Only what no
+  place explains is "Not recognised".
+- **A scan starts only when the person asks.** After a removal the result is made smaller, not
+  read again. The last result is kept (`last-scan.json`) and shown at the next start. An old
+  result is no risk: every row is checked again right before it goes.
+- **Progress:** a bar on every screen with the step, percent, files read and time left. It is
+  measured against the last scan, or the number of files on the disk the first time.
+- **The scan runs in a process of its own** (the same app, started with `--scan-worker`, no
+  window). In the window's own process, cleaning up memory froze it for up to 0.13 s at a time.
+- **Window:** a double click on the header does what System Settings says (normally: fill the
+  screen); everything that can be pressed shows the hand.
+
 ### 7.1 First run
 
 1. What the app does, in three sentences, and that it removes nothing without approval.
@@ -717,9 +739,19 @@ as "space the app cannot read".
 **Purgeable** (nice). Shows the amount; action "ask macOS to free it now" thins local
 snapshots (`tmutil thinlocalsnapshots`).
 
-**Git projects** (nice: `git`, `dead_projects`). For each repository: size of `.git`, stale
-worktrees (`git worktree prune -n`), whether a repack would help (loose-object count). Action
-`git gc` (T1) and `git worktree prune` (T1). "Whole project you left": idle for a year, clean
+**Git worktrees** (built; asked for by the author after the first real use). Every extra copy
+that `git worktree list` names for a project in the scan, also in hidden folders, inside the home
+folder. A copy is one item with everything in it. It stays (Leave alone, with the reason) when it
+has uncommitted or new files, commits on no branch, a lock, submodules or another project in it,
+or when git cannot answer. Stashes and unpushed branches do not hold it back: they belong to the
+project, and stay there. Files that git ignores and that exist only in the copy (compared with the
+project's own) are named, and the copy then goes to the Trash, Check first. Otherwise the action is
+`git worktree remove`, never forced; Probably safe when it was not used for the idle time of the
+settings, or for 7 days when its work is finished (merged, or its branch deleted on the server).
+All of this is checked again right before removal.
+
+**Git projects** (nice: `git`, `dead_projects`). For each repository: size of `.git`, whether a
+repack would help (loose-object count). Action `git gc` (T1). "Whole project you left": idle for a year, clean
 (§12.4), every branch pushed; action trash, always T2.
 
 **Others, all "nice"**: exact duplicates (files of at least 1 MB with equal size, then equal
@@ -737,7 +769,7 @@ Every rule and probe names a category from a fixed list kept in the knowledge ba
 Android emulators and SDK; iOS simulators; Project dependencies and build output; Package
 manager caches; Language versions; AI coding tools; Virtual machines; Local AI models; IDE
 data; Homebrew; Apps; App caches and logs; Leftovers of removed apps; Downloads; Trash; Temp
-and crash files; macOS (snapshots, swap, system volumes); Projects; Unrecognised. The top ten,
+and crash files; macOS (snapshots, swap, system volumes); Projects; Unrecognised; Git worktrees; App data; Your files. The top ten,
 the folded rows of a plan and "What grew" are all by category.
 
 When several things claim the same bytes, in this order:

@@ -1,7 +1,10 @@
+import '../disk/entry.dart';
 import '../evidence/git_state.dart';
+import '../evidence/worktrees.dart';
 import '../format.dart';
 import '../kb/path_pattern.dart';
 import '../kb/rule.dart';
+import '../platform/pooled.dart';
 import '../scan/tree.dart';
 import 'claims.dart';
 import 'item.dart';
@@ -57,8 +60,19 @@ class _Project {
   final String path;
   bool get hasRepo => node.markers.contains('.git');
 
+  /// Set when it is an extra copy of another project.
+  _Copy? copy;
+
   /// Path → what brings it back.
   final found = <String, (DirNode, String)>{};
+}
+
+/// A git worktree, and the project it belongs to.
+class _Copy {
+  _Copy(this.main, this.tree, this.state);
+  final String main;
+  final Worktree tree;
+  final WorktreeState state;
 }
 
 /// Looks for projects everywhere but in [known]: folders that belong to a rule.
@@ -78,17 +92,34 @@ Future<List<Claim>> projectClaims(
   }
 
   final out = <Claim>[];
-  await Future.wait([
+  final copies = await _copies(input, projects);
+  final ask = [
     for (final p in projects)
-      if (p.hasRepo && p.found.isNotEmpty) _dropTracked(input, p),
-  ]);
-  for (final p in projects) {
+      if (p.hasRepo && p.found.isNotEmpty && (p.copy == null || p.copy!.state.refusal != null)) p,
+  ];
+  // The first part of the checks is over; asking what git ignores is the rest.
+  var done = 0;
+  await pooled(ask, (p) async {
+    await _dropTracked(input, p);
+    input.onCheck?.call(.85 + .15 * ++done / ask.length);
+  });
+  for (final p in copies) {
     claims.projects.add(p.node);
     out.add(
-      Claim(PathMatch.folder(p.node, p.path, const {}), 0, (bytes) {
-        items.add(_source(input, p, bytes));
+      Claim(PathMatch.folder(p.node, p.path, const {}), 1, (bytes) {
+        items.add(_worktree(input, claims, p, bytes));
       }),
     );
+  }
+  for (final p in projects) {
+    if (p.copy != null && p.copy!.state.refusal == null) continue; // it goes as a whole
+    claims.projects.add(p.node);
+    if (p.copy == null)
+      out.add(
+        Claim(PathMatch.folder(p.node, p.path, const {}), 0, (bytes) {
+          items.add(_source(input, p, bytes));
+        }),
+      );
     if (p.found.isEmpty) continue;
     final sizes = <String, int>{};
     claims.atEnd.add(() {
@@ -102,6 +133,45 @@ Future<List<Claim>> projectClaims(
     }
   }
   return out;
+}
+
+/// Finds the git worktrees of [projects], also those in hidden folders.
+Future<List<_Project>> _copies(RecogniserInput input, List<_Project> projects) async {
+  final byPath = {for (final p in projects) p.path: p};
+  final repos = [
+    for (final p in projects)
+      if (p.hasRepo) p.path,
+  ];
+  bool isMain(String path) => input.disk.stat('$path/.git')?.type == EntryType.dir;
+  final trees = <String, (String, Worktree)>{};
+  Future<void> ask(Iterable<String> paths) => pooled(paths, (repo) async {
+    for (final t in await linkedWorktrees(input.run, repo)) {
+      trees[t.path] ??= (repo, t);
+    }
+  });
+  await ask(repos.where(isMain));
+  // A copy of a project that lies in a hidden folder knows its project too.
+  final lone = [
+    for (final r in repos)
+      if (!isMain(r) && !trees.containsKey(r)) r,
+  ];
+  for (final r in lone) {
+    final main = await mainOfWorktree(input.run, r);
+    if (main != null) await ask([main]);
+  }
+
+  final found = [
+    for (final MapEntry(key: path, value: (main, tree)) in trees.entries)
+      if (path.startsWith('${input.paths.home}/') && !input.guard.isContainer(path))
+        if (input.scan.find(path) case final node?) (path, main, tree, node),
+  ];
+  var done = 0;
+  return pooled(found, (f) async {
+    final (path, main, tree, node) = f;
+    final state = await worktreeState(input.run, main, tree);
+    input.onCheck?.call(.85 * ++done / found.length);
+    return (byPath[path] ?? _Project(node, path))..copy = _Copy(main, tree, state);
+  });
 }
 
 /// Keeps only what git ignores.
@@ -217,6 +287,77 @@ Item _build(RecogniserInput input, _Project p, Map<String, int> sizes) {
       Evidence('The project was last changed ${formatAge(idle, input.now)}', 'file dates and git'),
       Evidence('Each folder sits beside the file it is made from', 'built-in rule project.build'),
       if (p.hasRepo) const Evidence('Git ignores all of them', 'git check-ignore'),
+    ],
+  );
+}
+
+Item _worktree(RecogniserInput input, Claims claims, _Project p, int bytes) {
+  final _Copy(:main, :tree, :state) = p.copy!;
+  final project = main.split('/').last;
+  final folder = p.node.name;
+  final branch = tree.branch;
+  // Its own packages are no reason to keep it: they are claimed only when it stays anyway.
+  final refusal =
+      state.refusal ?? (claims.inside(p.path).isNotEmpty ? 'another project lies in it' : null);
+  final own = state.own;
+  final files = [...own.take(3), if (own.length > 3) '${own.length - 3} more'].join(', ');
+  final toTrash = own.isNotEmpty;
+  return Item(
+    id: 'git.worktree:${input.short(p.path)}',
+    ruleId: 'git.worktree',
+    title: '$project: ${branch ?? folder}',
+    category: 'Git worktrees',
+    ownerName: project,
+    what:
+        'An extra copy of your project “$project” that git made for working on '
+        '${branch == null ? 'one version of it' : 'the branch “$branch”'}. '
+        'The project itself is in another folder.',
+    consequence: refusal != null
+        ? 'Work in it could be lost, so it is not offered.'
+        : toTrash
+        ? 'The branch stays in the project. These files are only in this copy: $files. '
+              'They go to the Trash with it.'
+        : 'Nothing is lost: the branch and everything committed stay in the project.',
+    cls: toTrash ? ItemClass.state : ItemClass.build,
+    paths: [p.path],
+    bytes: bytes,
+    actions: [
+      if (refusal == null)
+        ItemAction(
+          id: 'remove',
+          label: toTrash ? 'Move the copy to the Trash' : 'Remove the copy',
+          method: toTrash ? Method.trash : Method.worktree,
+          paths: [p.path],
+          bytes: bytes,
+          sizes: measured(input, [p.path]),
+        ),
+    ],
+    restore: RestoreInfo(
+      'In the project folder: git worktree add "${p.path}" ${branch ?? 'and the commit'}',
+      minutes: 1,
+    ),
+    tier: refusal != null
+        ? const TierRule(Tier.notOffered)
+        : toTrash
+        ? TierRule(
+            Tier.t2,
+            const {},
+            '${state.finished != null ? 'finished' : 'changed ${formatAge(p.node.newest, input.now)}'}, '
+            'but only here: $files',
+          )
+        : TierRule(Tier.t2, {
+            Tier.t1: TierWhen(unusedDays: state.finished != null ? 7 : input.staleDays),
+          }),
+    lastUsed: p.node.newest,
+    worktreeOf: main,
+    refusal: refusal,
+    evidence: [
+      Evidence('It belongs to the project ${input.short(main)}', 'git worktree list'),
+      if (refusal == null)
+        const Evidence('Everything in it is committed, and a branch leads to it', 'git status'),
+      if (state.finished != null) Evidence(state.finished!, 'git'),
+      if (own.isNotEmpty) Evidence('Only in this copy: ${own.join(', ')}', 'git status'),
+      Evidence('Last changed ${formatAge(p.node.newest, input.now)}', 'file dates'),
     ],
   );
 }

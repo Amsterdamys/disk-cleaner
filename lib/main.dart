@@ -6,11 +6,16 @@ import 'app/app.dart';
 import 'app/app_model.dart';
 import 'app/compose.dart';
 import 'app/theme.dart';
+import 'bridge/scan_process.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const Launcher());
 }
+
+/// Where the process that scans starts, see `macos/Runner/main.swift`.
+@pragma('vm:entry-point')
+void scanMain() => unawaited(ScanProcess.work());
 
 /// Shows the window at once and the app as soon as it knows where things are.
 class Launcher extends StatefulWidget {

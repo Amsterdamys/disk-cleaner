@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../engine/analysis.dart';
 import '../../engine/format.dart';
 import '../../engine/items/item.dart';
+import '../../engine/verdict/judge.dart';
 import '../app_model.dart';
+import '../plain.dart';
 import '../theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/icon_tile.dart';
@@ -24,8 +26,10 @@ class Overview extends StatefulWidget {
   State<Overview> createState() => _OverviewState();
 }
 
+enum _View { groups, biggest, folders }
+
 class _OverviewState extends State<Overview> {
-  bool _tree = false;
+  _View _view = _View.groups;
 
   AppModel get model => widget.model;
 
@@ -43,25 +47,15 @@ class _OverviewState extends State<Overview> {
               : '${formatBytes(volume.free)} free of ${formatBytes(volume.total)}',
           line: [
             if (volume != null) 'Your target is ${formatBytes(model.target)}',
-            if (scanning != null)
-              'reading the disk: ${count(scanning.folders, 'folder')}'
-            else if (analysis != null)
-              'last scan ${ago(analysis.finished, model.clock())}',
+            if (analysis != null) 'last scan ${ago(analysis.finished, model.clock())}',
           ].join(' · '),
-          trailing: scanning != null
-              ? Row(
-                  spacing: 14,
-                  children: [
-                    const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: accentTextColor),
-                    ),
-                    QuietButton('Cancel', onPressed: model.cancelScan),
-                  ],
-                )
-              : analysis == null
+          trailing: scanning != null || analysis == null
               ? null
-              : QuietButton('Scan again', icon: Icons.refresh, onPressed: model.scan),
+              : QuietButton(
+                  'Scan again',
+                  icon: Icons.refresh,
+                  onPressed: model.removing ? null : model.scan,
+                ),
         ),
         if (!model.fullDiskAccess) _AccessRow(model),
         Expanded(
@@ -87,11 +81,21 @@ class _OverviewState extends State<Overview> {
       Row(
         spacing: 8,
         children: [
-          Choice('Top ten', selected: !_tree, onTap: () => setState(() => _tree = false)),
-          Choice('Folders', selected: _tree, onTap: () => setState(() => _tree = true)),
+          for (final (name, view) in const [
+            ('What can go', _View.groups),
+            ('Biggest', _View.biggest),
+            ('Folders', _View.folders),
+          ])
+            Choice(name, selected: _view == view, onTap: () => setState(() => _view = view)),
         ],
       ),
-      Expanded(child: _tree ? _Tree(model, a) : _TopTen(model, a)),
+      Expanded(
+        child: switch (_view) {
+          _View.groups => _Groups(model, a),
+          _View.biggest => _TopTen(model, a),
+          _View.folders => _Tree(model, a),
+        },
+      ),
     ],
   );
 }
@@ -225,7 +229,7 @@ class _Welcome extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 480),
       child: model.scanning != null
           ? const Text(
-              'Reading the disk. The result appears here.',
+              'The result appears here when the scan is done.',
               style: mutedStyle,
               textAlign: TextAlign.center,
             )
@@ -243,6 +247,124 @@ class _Welcome extends StatelessWidget {
                 Text('It removes nothing until you have seen the plan and approved it.'),
               ],
             ),
+    ),
+  );
+}
+
+/// What was found, by whether it can go, in words anyone knows.
+class _Groups extends StatefulWidget {
+  const _Groups(this.model, this.analysis);
+  final AppModel model;
+  final Analysis analysis;
+
+  @override
+  State<_Groups> createState() => _GroupsState();
+}
+
+class _GroupsState extends State<_Groups> {
+  bool _kept = false;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    children: [
+      for (final tier in Tier.values)
+        Padding(padding: const EdgeInsets.only(bottom: 12), child: _tier(tier)),
+      if (widget.analysis.unreadBytes > 0)
+        Text(
+          '${formatBytes(widget.analysis.unreadBytes)} more is macOS itself, or closed to this app.',
+          style: smallStyle,
+        ),
+    ],
+  );
+
+  Widget _tier(Tier tier) {
+    final groups = <String, List<JudgedItem>>{};
+    for (final j in widget.analysis.items) {
+      if (j.verdict.tier == tier) groups.putIfAbsent(j.item.category, () => []).add(j);
+    }
+    int sum(List<JudgedItem> l) => l.fold(0, (s, j) => s + bytesOf(j));
+    final rows = groups.entries.toList()..sort((a, b) => sum(b.value).compareTo(sum(a.value)));
+    final all = rows.fold(0, (s, g) => s + sum(g.value));
+    final kept = tier == Tier.notOffered;
+    final open = !kept || _kept;
+    return Panel(
+      radius: mediumRadius,
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 14,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 1,
+                    children: [
+                      TierMark(tier, style: headingStyle),
+                      Text(
+                        rows.isEmpty ? 'Nothing right now.' : tierMeans(tier),
+                        style: smallStyle,
+                      ),
+                    ],
+                  ),
+                ),
+                if (kept && rows.isNotEmpty)
+                  QuietButton(
+                    open ? 'Hide' : 'Show',
+                    onPressed: () => setState(() => _kept = !_kept),
+                  ),
+                Text(
+                  formatBytes(all),
+                  key: ValueKey('total-${tier.name}'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (open)
+            for (final MapEntry(key: name, value: list) in rows)
+              _group(tier, name, list, sum(list)),
+        ],
+      ),
+    );
+  }
+
+  Widget _group(Tier tier, String name, List<JudgedItem> list, int bytes) => Pressable(
+    key: ValueKey('group-${tier.name}-$name'),
+    radius: smallRadius,
+    onTap: () => widget.model.openGroup(tier, name),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      child: Row(
+        spacing: 12,
+        children: [
+          IconTile.category(name, size: 34),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(plainOf(name, tier).name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(plainOf(name, tier).what, style: smallStyle),
+              ],
+            ),
+          ),
+          Text(count(list.length, 'thing'), style: smallStyle),
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(76),
+            child: Text(
+              formatBytes(bytes),
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const Icon(Icons.chevron_right, size: 20, color: mutedColor),
+        ],
+      ),
     ),
   );
 }
@@ -305,21 +427,21 @@ class _CategoryCard extends StatelessWidget {
     key: ValueKey('category-${row.name}'),
     color: panelColor,
     border: lineColor,
-    onTap: () => row.itemId == null ? model.openCategory(row.name) : model.openItem(row.itemId!),
+    onTap: () => model.openCategory(row.name),
     child: Container(
       constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         spacing: 14,
         children: [
-          IconTile.category(row.itemId == null ? row.name : 'Unrecognised'),
+          IconTile.category(row.name),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                Text(row.name, style: headingStyle),
+                Text(plainOf(row.name).name, style: headingStyle),
                 Text(row.line, style: mutedStyle.copyWith(fontSize: 14, height: 1.35)),
                 if (row.canGo.isNotEmpty)
                   Padding(

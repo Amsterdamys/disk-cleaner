@@ -28,10 +28,10 @@ Color tierColor(Tier tier) => switch (tier) {
 };
 
 String tierWord(Tier tier) => switch (tier) {
-  Tier.t0 => 'Safe',
-  Tier.t1 => 'Likely fine',
-  Tier.t2 => 'Your call',
-  Tier.notOffered => 'Not offered',
+  Tier.t0 => 'Safe to remove',
+  Tier.t1 => 'Probably safe',
+  Tier.t2 => 'Check first',
+  Tier.notOffered => 'Leave alone',
 };
 
 const smallRadius = 10.0, mediumRadius = 14.0, largeRadius = 20.0;
@@ -40,6 +40,8 @@ const titleStyle = TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSp
 const headingStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
 const mutedStyle = TextStyle(color: mutedColor);
 const smallStyle = TextStyle(color: mutedColor, fontSize: 13);
+
+const _hand = ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable);
 
 ThemeData appTheme() {
   const scheme = ColorScheme.dark(
@@ -97,7 +99,11 @@ ThemeData appTheme() {
         borderSide: const BorderSide(color: accentTextColor, width: 2),
       ),
     ),
+    // A hand over everything that can be pressed; Material shows it only on the web.
+    textButtonTheme: const TextButtonThemeData(style: _hand),
+    iconButtonTheme: const IconButtonThemeData(style: _hand),
     switchTheme: SwitchThemeData(
+      mouseCursor: WidgetStateMouseCursor.clickable,
       thumbColor: const WidgetStatePropertyAll(textColor),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? accentColor : const Color(0x33FFFFFF),

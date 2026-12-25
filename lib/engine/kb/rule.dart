@@ -10,9 +10,12 @@ class TierWhen {
 
 /// [base], unless the conditions of a better tier hold.
 class TierRule {
-  const TierRule(this.base, [this.when = const {}]);
+  const TierRule(this.base, [this.when = const {}, this.reason]);
   final Tier base;
   final Map<Tier, TierWhen> when;
+
+  /// Why [base], when that is known better than from [when].
+  final String? reason;
 }
 
 class ActionSpec {

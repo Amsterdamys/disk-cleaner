@@ -84,7 +84,7 @@ void main() {
     expect(tier('emulator: tablet'), Tier.t1);
     expect(tier('emulator: phone'), Tier.t2);
     expect(tier('Docker data'), Tier.notOffered);
-    expect(a.items.singleWhere((j) => j.item.title == 'out').verdict.tier, Tier.t2);
+    expect(a.items.singleWhere((j) => j.item.title == 'out in lab').verdict.tier, Tier.t2);
     final docker = a.items.singleWhere((j) => j.item.title == 'Docker data');
     expect(docker.verdict.reason, 'in use by com.docker.backend');
   });
@@ -109,11 +109,6 @@ void main() {
     expect(android.line, '2 things, 1 not used for 120 days');
     final projects = a.categories.singleWhere((c) => c.name.startsWith('Project dep'));
     expect(projects.line, '2 projects, 1 of them idle');
-    expect(
-      a.categories.singleWhere((c) => c.name == 'out').itemId,
-      isNotNull,
-      reason: 'an unknown thing stands on its own',
-    );
   });
 
   test('what was not read is shown, never below zero', () async {
@@ -196,5 +191,47 @@ void main() {
     );
     expect(r.items.map((j) => j.verdict.tier), isNot(contains(Tier.t0)));
     expect(OpenFiles.lsofArgs, isNotEmpty);
+  });
+
+  test('progress only grows, from what the last scan counted, and names the step', () async {
+    final seen = <ScanProgress>[];
+    final a = await analyseHere(input(), onProgress: seen.add);
+    expect(a.files, greaterThan(5));
+    expect(seen.last.share, 1);
+    for (final (i, p) in seen.indexed) {
+      expect(p.share, inInclusiveRange(i == 0 ? 0 : seen[i - 1].share, 1));
+    }
+    expect(seen.map((p) => p.step).toSet(), ScanStep.values.toSet());
+    final reading = seen.where((p) => p.step == ScanStep.reading);
+    expect(reading.last.share, lessThanOrEqualTo(.6));
+  });
+
+  test('after a run the result is made smaller, not read again', () async {
+    final a = await analyseHere(input());
+    final build = a.items.firstWhere((j) => j.item.title.startsWith('old-shop: dep'));
+    final npm = a.items.firstWhere((j) => j.item.ruleId == 'npm.cache');
+    final b = a.after({
+      build.item.id: build.item.actions.single,
+      npm.item.id: npm.item.actions.single,
+    }, const VolumeFacts(total: 500 * gb, free: 402 * gb));
+    expect(b.items.map((j) => j.item.id), isNot(contains(build.item.id)));
+    expect(b.items, hasLength(a.items.length - 2));
+    expect([b.volume.free, b.finished, b.unreadBytes], [402 * gb, a.finished, a.unreadBytes]);
+    expect(b.tree.first.bytes, a.tree.first.bytes - build.item.bytes - npm.item.bytes);
+  });
+
+  test('a part that went leaves the rest, with nothing more to remove', () async {
+    final a = await analyseHere(input());
+    final phone = a.items.firstWhere((j) => j.item.title.contains('phone')).item;
+    final part = ItemAction(
+      id: 'x',
+      label: 'x',
+      method: Method.trash,
+      paths: phone.paths,
+      bytes: 4 * gb, //
+    );
+    final left = a.after({phone.id: part}, a.volume).items.firstWhere((j) => j.item.id == phone.id);
+    expect(left.item.bytes, phone.bytes - 4 * gb);
+    expect([left.verdict.tier, left.verdict.reason], [Tier.notOffered, 'already cleaned']);
   });
 }

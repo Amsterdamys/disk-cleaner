@@ -75,9 +75,15 @@ void main() {
   );
   row(
     'candidate',
-    item('x', cls: ItemClass.unknown, candidate: true, tier: const TierRule(Tier.t2)),
+    item(
+      'x',
+      cls: ItemClass.unknown,
+      candidate: true,
+      category: 'Unrecognised',
+      tier: const TierRule(Tier.t2),
+    ),
     Tier.t2,
-    'not identified',
+    'not recognised',
   );
   row('class limit: state is never safe', item('x', cls: ItemClass.state), Tier.t1, '');
   row('class limit: personal is never safe', item('x', cls: ItemClass.personal), Tier.t1, '');

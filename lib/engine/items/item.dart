@@ -21,7 +21,16 @@ enum ItemClass {
 enum Tier { t0, t1, t2, notOffered }
 
 /// How something is removed.
-enum Method { delete, deleteContents, trash, emptyTrash, none }
+enum Method {
+  delete,
+  deleteContents,
+  trash,
+  emptyTrash,
+
+  /// `git worktree remove`, never forced.
+  worktree,
+  none,
+}
 
 /// The fixed list of categories (design §11.5).
 const categories = [
@@ -29,6 +38,7 @@ const categories = [
   'Android emulators and SDK',
   'iOS simulators',
   'Project dependencies and build output',
+  'Git worktrees',
   'Package manager caches',
   'Language versions',
   'AI coding tools',
@@ -38,8 +48,10 @@ const categories = [
   'Homebrew',
   'Apps',
   'App caches and logs',
+  'App data',
   'Leftovers of removed apps',
   'Downloads',
+  'Your files',
   'Trash',
   'Temp and crash files',
   'macOS',
@@ -100,6 +112,8 @@ class Item {
     this.checkGit = false,
     this.ownedByUser = true,
     this.ownerRunningName,
+    this.worktreeOf,
+    this.refusal,
     this.evidence = const [],
   });
 
@@ -124,5 +138,32 @@ class Item {
 
   /// The app it belongs to, when that is running.
   final String? ownerRunningName;
+
+  /// The project that this is an extra copy of, made by git.
+  final String? worktreeOf;
+
+  /// Why it can never go as it is now, whatever its tier says.
+  final String? refusal;
   final List<Evidence> evidence;
+
+  /// What is left of it when a part is gone.
+  Item cleaned(int left) => Item(
+    id: id,
+    ruleId: ruleId,
+    title: title,
+    category: category,
+    ownerName: ownerName,
+    what: what,
+    consequence: consequence,
+    cls: cls,
+    paths: paths,
+    bytes: left,
+    actions: const [],
+    restore: restore,
+    tier: const TierRule(Tier.notOffered),
+    lastUsed: lastUsed,
+    candidate: candidate,
+    refusal: 'already cleaned',
+    evidence: evidence,
+  );
 }

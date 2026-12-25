@@ -1,5 +1,6 @@
 import '../format.dart';
 import 'item.dart';
+import 'places.dart';
 import '../kb/rule.dart';
 import '../scan/tree.dart';
 import 'claims.dart';
@@ -87,7 +88,8 @@ class _Finder {
     bool repo = false,
   }) {
     final synced = input.guard.isCloud(path);
-    final allowed = !repo && input.guard.check(path, Method.trash).allowed;
+    final place = placeOf(path, input.paths.home, folder: node != null);
+    final allowed = !repo && place.refusal == null && input.guard.check(path, Method.trash).allowed;
     final action = allowed
         ? resolveAction(
             input,
@@ -104,15 +106,15 @@ class _Finder {
       Item(
         id: 'candidate:${input.short(path)}',
         ruleId: 'candidate',
-        title: name,
-        category: 'Unrecognised',
-        ownerName: 'Unknown',
-        what: 'Not identified yet.',
+        title: place.title,
+        category: place.category,
+        ownerName: place.owner,
+        what: place.what,
         consequence: synced
             ? 'It is synced: removing it here would remove it on every device.'
             : repo
             ? 'It is a git repository, so it is never offered.'
-            : 'Unknown. Look inside before you decide.',
+            : place.consequence,
         cls: input.guard.isPersonalArea(path) || synced ? ItemClass.personal : ItemClass.unknown,
         paths: [path],
         bytes: bytes,
@@ -121,6 +123,7 @@ class _Finder {
         tier: TierRule(action == null ? Tier.notOffered : Tier.t2),
         lastUsed: changed,
         candidate: true,
+        refusal: place.refusal,
         evidence: [
           Evidence('It is here: ${input.short(path)}', 'the scan'),
           if (node != null) Evidence('It holds ${node.fileCount} files', 'the scan'),

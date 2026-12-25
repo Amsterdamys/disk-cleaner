@@ -33,6 +33,7 @@ class AnalysisInput {
     this.isolates = 8,
     this.roots,
     this.storeFolder,
+    this.expectedFiles = 0,
   });
 
   final DiskReader Function() reader;
@@ -51,17 +52,17 @@ class AnalysisInput {
 
   /// Where to save the scan; null saves nothing.
   final String? storeFolder;
+
+  /// How many files the last scan read; 0 when there was none.
+  final int expectedFiles;
 }
 
-/// A line of "why the disk is full": a category, or one unknown thing.
+/// A line of "why the disk is full".
 class CategoryRow {
-  const CategoryRow(this.name, this.line, this.bytes, this.canGo, {this.itemId});
+  const CategoryRow(this.name, this.line, this.bytes, this.canGo);
   final String name, line;
   final int bytes;
   final Map<Tier, int> canGo;
-
-  /// Set when the row is one unknown thing.
-  final String? itemId;
 }
 
 /// A folder of at least 500 MB.
@@ -84,6 +85,7 @@ class Analysis {
     required this.unreadBytes,
     required this.unreadable,
     this.historyProblem,
+    this.files = 0,
     DateTime? at,
   }) : at = at ?? finished,
        categories = _categories(items, at ?? finished);
@@ -107,11 +109,65 @@ class Analysis {
       unreadBytes: unreadBytes,
       unreadable: unreadable,
       historyProblem: historyProblem,
+      files: files,
+      at: at,
+    );
+  }
+
+  /// The same scan after the actions in [done] (item id → action) were carried out.
+  Analysis after(Map<String, ItemAction> done, VolumeFacts volume) {
+    final left = <JudgedItem>[];
+    final gone = <String, int>{};
+    for (final j in items) {
+      final action = done[j.item.id];
+      final rest = action == null ? 0 : j.item.bytes - action.bytes;
+      if (action == null) {
+        left.add(j);
+        continue;
+      }
+      // By the folder that shrank, so that every folder above it shrinks too.
+      final per = action.paths.length;
+      for (final p in action.paths) {
+        gone[p] = action.sizes[p] ?? action.bytes ~/ per;
+      }
+      if (rest > 0)
+        left.add(
+          JudgedItem(j.item.cleaned(rest), const Verdict(Tier.notOffered, 'already cleaned')),
+        );
+    }
+    final there = {for (final j in left) j.item.id};
+    TreeRow? row(TreeRow r) {
+      if (gone.keys.any((p) => r.path.startsWith('$p/'))) return null;
+      final less = gone.entries
+          .where((g) => g.key == r.path || g.key.startsWith('${r.path}/'))
+          .fold(0, (s, g) => s + g.value);
+      if (less > 0 && less >= r.bytes) return null;
+      return TreeRow(
+        r.path,
+        r.name,
+        r.bytes - less,
+        _bySize([for (final c in r.children) ?row(c)]),
+        itemId: there.contains(r.itemId) ? r.itemId : null,
+        tier: there.contains(r.itemId) ? r.tier : null,
+      );
+    }
+
+    return Analysis.of(
+      finished: finished,
+      volume: volume,
+      items: left..sort((a, b) => b.item.bytes.compareTo(a.item.bytes)),
+      tree: _bySize([for (final r in tree) ?row(r)]),
+      unreadBytes: unreadBytes,
+      unreadable: unreadable,
+      files: files,
       at: at,
     );
   }
 
   final DateTime finished;
+
+  /// How many files were read.
+  final int files;
 
   /// The moment that ages are counted from.
   final DateTime at;
@@ -143,6 +199,14 @@ Map<Tier, int> _canGo(Iterable<JudgedItem> items) {
   return out;
 }
 
+/// About how many files the disk holds, for the first scan; 0 when it is not known.
+Future<int> _filesOnVolume(ProcessRunner run, String home) async {
+  final r = await run.run('df', ['-i', home]);
+  if (!r.ok) return 0;
+  final m = RegExp(r'\d+%\s+(\d+)\s+\d+\s+\d+%').firstMatch(r.stdout);
+  return m == null ? 0 : int.parse(m[1]!);
+}
+
 /// Scan, recognise, collect evidence, judge (design §8.3), in the calling isolate.
 Future<Analysis> analyseHere(
   AnalysisInput input, {
@@ -153,10 +217,36 @@ Future<Analysis> analyseHere(
   final run = input.runner();
   final rules = loadRules(input.ruleTexts, input.paths.variables);
   final guard = Guard(input.paths, appData: input.appData, neverTouch: input.settings.neverTouch);
-  final scan = await Scanner(
-    input.reader,
-    isolates: input.isolates,
-  ).scan(input.roots ?? scanRoots(input.paths.home), onProgress: onProgress, cancel: cancel);
+  // Reading takes about six tenths of the time; the checks after it are the rest.
+  const reading = .6;
+  var last = const ScanProgress(0, '');
+  void tell(double share, ScanStep step) {
+    if (share < last.share) share = last.share;
+    last = last.at(share > 1 ? 1 : share, step);
+    onProgress?.call(last);
+  }
+
+  final expected = input.expectedFiles > 0
+      ? input.expectedFiles
+      : await _filesOnVolume(run, input.paths.home);
+  final scan = await Scanner(input.reader, isolates: input.isolates).scan(
+    input.roots ?? scanRoots(input.paths.home),
+    onProgress: (p) {
+      // The disk counts folders as files; the last scan did not.
+      final read = input.expectedFiles > 0 ? p.files : p.files + p.folders;
+      final part = expected > 0
+          ? read / expected
+          : input.volume.used > 0
+          ? p.bytes / input.volume.used
+          : 0.0;
+      // Never quite there: there may be more than the last time.
+      last = p.at(last.share);
+      tell(reading * (part > .98 ? .98 : part), ScanStep.reading);
+    },
+    cancel: cancel,
+  );
+  if (cancel?.cancelled ?? false) throw ScanCancelled();
+  tell(reading, ScanStep.checking);
 
   final (found, open) = await (
     recognise(
@@ -171,6 +261,7 @@ Future<Analysis> analyseHere(
         paths: input.paths,
         staleDays: input.settings.staleDays,
         candidateBytes: input.settings.candidateBytes,
+        onCheck: (share) => tell(reading + (.98 - reading) * share, ScanStep.checking),
       ),
     ),
     OpenFiles.snapshot(run),
@@ -190,6 +281,7 @@ Future<Analysis> analyseHere(
 
   final counted = scan.roots.fold(0, (s, r) => s + r.bytes);
   final unread = input.volume.used - counted;
+  tell(1, ScanStep.checking);
   return Analysis.of(
     finished: scan.finished,
     volume: input.volume,
@@ -198,6 +290,7 @@ Future<Analysis> analyseHere(
     unreadBytes: unread < 0 ? 0 : unread,
     unreadable: scan.unreadable,
     historyProblem: historyProblem,
+    files: scan.roots.fold(0, (s, r) => s + r.fileCount),
     at: input.now,
   );
 }
@@ -206,13 +299,7 @@ List<CategoryRow> _categories(List<JudgedItem> items, DateTime now) {
   final groups = <String, List<JudgedItem>>{};
   final rows = <CategoryRow>[];
   for (final j in items) {
-    if (j.item.candidate) {
-      rows.add(
-        CategoryRow(j.item.title, j.item.what, j.item.bytes, _canGo([j]), itemId: j.item.id),
-      );
-    } else {
-      groups.putIfAbsent(j.item.category, () => []).add(j);
-    }
+    groups.putIfAbsent(j.item.category, () => []).add(j);
   }
   groups.forEach((name, list) {
     final bytes = list.fold(0, (s, j) => s + j.item.bytes);
@@ -270,14 +357,33 @@ List<TreeRow> _tree(ScanResult scan, List<JudgedItem> items) {
 
 List<TreeRow> _bySize(List<TreeRow> rows) => rows..sort((a, b) => b.bytes.compareTo(a.bytes));
 
-/// [analyseHere] in an isolate of its own, so that the window stays smooth.
+/// [analyseHere] in an isolate of its own.
 Future<Analysis> analyse(
   AnalysisInput input, {
   void Function(ScanProgress)? onProgress,
   CancelToken? cancel,
+}) => analyseInto(input, _same, onProgress: onProgress, cancel: cancel);
+
+Analysis _same(Analysis a) => a;
+
+class _Result {
+  const _Result(this.value);
+  final Object? value;
+}
+
+/// The same; [finish] makes the result into something else, still in that isolate.
+Future<T> analyseInto<T>(
+  AnalysisInput input,
+  T Function(Analysis) finish, {
+  void Function(ScanProgress)? onProgress,
+  CancelToken? cancel,
 }) async {
   final inbox = ReceivePort();
-  final isolate = await Isolate.spawn(_analyseIn, (inbox.sendPort, input), onError: inbox.sendPort);
+  final isolate = await Isolate.spawn(_analyseIn, (
+    inbox.sendPort,
+    input,
+    finish,
+  ), onError: inbox.sendPort);
   SendPort? control;
   var told = false;
   void tellCancel() {
@@ -295,10 +401,10 @@ Future<Analysis> analyse(
           tellCancel();
         case final ScanProgress p:
           onProgress?.call(p);
-        case final Analysis a:
+        case _Result(:final value):
           // It may have finished before it heard of the cancel.
           if (cancel?.cancelled ?? false) throw ScanCancelled();
-          return a;
+          return value as T;
         case ScanCancelled():
           throw ScanCancelled();
         case [final error, final stack]:
@@ -314,13 +420,14 @@ Future<Analysis> analyse(
   }
 }
 
-Future<void> _analyseIn((SendPort, AnalysisInput) start) async {
-  final (out, input) = start;
+Future<void> _analyseIn((SendPort, AnalysisInput, Object? Function(Analysis)) start) async {
+  final (out, input, finish) = start;
   final cancel = CancelToken();
   final control = ReceivePort()..listen((_) => cancel.cancel());
   out.send(control.sendPort);
   try {
-    out.send(await analyseHere(input, onProgress: out.send, cancel: cancel));
+    final result = await analyseHere(input, onProgress: out.send, cancel: cancel);
+    out.send(_Result(finish(result)));
   } on ScanCancelled catch (e) {
     out.send(e);
   } finally {

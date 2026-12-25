@@ -4,6 +4,7 @@ import '../../engine/format.dart';
 import '../../engine/items/item.dart';
 import '../../engine/plan/plan.dart';
 import '../app_model.dart';
+import '../plain.dart';
 import '../theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/panel.dart';
@@ -92,9 +93,9 @@ class _ReviewState extends State<_Review> {
   Plan get plan => widget.plan;
 
   static const _tiers = [
-    (Tier.t0, 'rebuilds or downloads itself'),
+    (Tier.t0, 'comes back by itself'),
     (Tier.t1, 'not used for a long time'),
-    (Tier.t2, 'only you can judge these'),
+    (Tier.t2, 'you may miss these'),
   ];
 
   @override
@@ -103,7 +104,9 @@ class _ReviewState extends State<_Review> {
     children: [
       ScreenHeader(
         plan.goal > 0 ? 'Plan: free ${formatBytes(plan.goal)}' : 'Plan: free everything safe',
-        line: '${formatBytes(plan.selectedBytes)} selected · ${_when()}',
+        line:
+            '${formatBytes(plan.selectedBytes)} selected · ${_when()} · '
+            'from the scan ${ago(model.analysis!.finished, model.clock())}',
       ),
       Expanded(
         child: LayoutBuilder(
@@ -162,7 +165,7 @@ class _ReviewState extends State<_Review> {
                 ),
               if (plan.shortBy > 0)
                 Text(
-                  'Short by ${formatBytes(plan.shortBy)}. Turn on rows under “Your call”, '
+                  'Short by ${formatBytes(plan.shortBy)}. Turn on rows under “Check first”, '
                   'or set a lower target in Settings.',
                   style: smallStyle,
                   textAlign: TextAlign.center,
@@ -309,7 +312,7 @@ class _ReviewState extends State<_Review> {
         key: ValueKey('group-$key'),
         value: on > 0,
         onChanged: (to) => model.toggleAll(rows, to),
-        title: '$name: ${count(rows.length, 'thing')}',
+        title: '${plainOf(name).name}: ${count(rows.length, 'thing')}',
         note: on == 0 || on == rows.length ? null : '$on of ${rows.length} selected',
         method: methods.length == 1 ? methods.single : 'deleted or to Trash',
         bytes: rows.fold(0, (s, r) => s + r.action.bytes),

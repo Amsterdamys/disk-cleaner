@@ -7,7 +7,12 @@ import 'package:disk_cleaner/engine/scan/scanner.dart';
 import 'package:disk_cleaner/engine/store/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:disk_cleaner/engine/execute/executor.dart';
+import 'package:disk_cleaner/engine/platform/platform_services.dart';
+import 'package:disk_cleaner/engine/wire.dart';
+
 import '../support/app.dart';
+import '../support/temp.dart';
 import '../support/items.dart';
 import '../support/kb.dart';
 import '../support/recognise.dart';
@@ -29,9 +34,18 @@ void main() {
     expect(h.store.loadSettings().targetBytes, 30 * gb);
   });
 
-  test('scans at the start only when it has scanned before', () async {
-    await m().start();
-    expect(h.scans, 0);
+  test('the start shows the last result and scans nothing', () async {
+    final saved = SavedScan(tempDir().path);
+    final first = Harness(saved: saved);
+    await first.model.start();
+    expect([first.scans, first.model.analysis], [0, null]);
+    saved.save(exampleAnalysis());
+    final next = Harness(saved: saved);
+    await next.model.start();
+    expect(next.scans, 0);
+    expect(next.model.analysis!.items, hasLength(7));
+    await next.model.scan();
+    expect(next.expected, 5000, reason: 'the bar knows how much there was');
   });
 
   test('the old result stays while a scan runs, and after a cancelled or failed one', () async {
@@ -88,13 +102,70 @@ void main() {
     expect(m().removing, isFalse);
   });
 
-  test('after a run a new scan starts; the report stays, the plan is gone', () async {
+  test('after a run nothing is scanned: what went is taken out of the result', () async {
+    final saved = SavedScan(tempDir().path);
+    final h = Harness(saved: saved);
+    final m = h.model;
+    await m.scan();
+    m.prepare(m.goal);
+    final gone = [for (final r in m.plan!.selected) r.item.item.id];
+    h.platform.facts = () => const VolumeFacts(total: 500 * gb, free: 80 * gb);
+    await m.confirm();
+    await pumpEventQueue();
+    expect(h.scans, 1);
+    expect([m.plan, m.report!.rows.length, m.scanning], [null, gone.length, null]);
+    expect(m.analysis!.items.map((j) => j.item.id).toSet().intersection(gone.toSet()), isEmpty);
+    expect(m.analysis!.items, hasLength(7 - gone.length));
+    expect([m.volume!.free, m.analysis!.volume.free], [80 * gb, 80 * gb]);
+    expect(saved.load()!.items, hasLength(7 - gone.length));
+    m
+      ..closeReport()
+      ..go(Screen.overview);
+    await pumpEventQueue();
+    expect(h.scans, 1);
+  });
+
+  test('what was left alone or failed stays in the result', () async {
     await m().scan();
     m().prepare(m().goal);
+    h.runResult = (plan, dry) => RunReport(
+      freeBefore: 1,
+      freeAfter: 1,
+      dryRun: dry,
+      rows: [
+        for (final (i, r) in plan.selected.indexed)
+          i.isEven ? RowResult(r, skipped: 'in use') : RowResult(r, error: 'no'),
+      ],
+    );
     await m().confirm();
-    await pumpEventQueue();
-    expect(h.scans, 2);
-    expect([m().plan, m().report!.rows.length], [null, 4]);
+    expect(m().analysis!.items, hasLength(7));
+  });
+
+  test('an old result is no reason to scan: each thing is checked again before it goes', () async {
+    var time = now;
+    final h = Harness(clock: () => time);
+    await h.model.scan();
+    time = now.add(const Duration(days: 2));
+    h.model.prepare(h.model.goal);
+    await h.model.confirm();
+    expect(
+      [h.scans, h.runs],
+      [
+        1,
+        [false],
+      ],
+    );
+  });
+
+  test('a whole group goes into the plan and out again', () async {
+    await m().scan();
+    final phones = m().analysis!.items.where((j) => j.item.category.startsWith('Android')).toList();
+    m().addAll(phones);
+    expect(m().plan!.selected.map((r) => r.item.item.title), hasLength(2));
+    m().addAll([m().analysis!.items.last]);
+    expect(m().plan!.selected, hasLength(3));
+    m().removeAll(phones);
+    expect(m().plan!.selected, hasLength(1));
   });
 
   test('a dry run keeps the plan and scans nothing', () async {
@@ -234,35 +305,6 @@ void main() {
       ..realPaths['/tmp/keep'] = '/private/tmp/keep';
     expect(await m().neverTouch('/tmp/keep'), isNull);
     expect(m().settings.neverTouch, ['/private/tmp/keep']);
-  });
-
-  test('an old scan is read again before a plan is made or carried out', () async {
-    var time = now;
-    final h = Harness(clock: () => time);
-    await h.model.scan();
-    time = now.add(const Duration(hours: 2));
-    h.finished = time;
-    await h.model.prepare(h.model.goal);
-    expect([h.scans, h.model.plan != null, h.model.screen], [2, true, Screen.plan]);
-
-    time = now.add(const Duration(hours: 4));
-    h.finished = time;
-    await h.model.confirm();
-    expect([h.scans, h.runs], [3, <bool>[]]);
-    expect(h.model.problem, contains('look at the plan once more'));
-    await h.model.confirm();
-    expect(h.runs, [false]);
-  });
-
-  test('no fresh scan, no plan', () async {
-    var time = now;
-    final h = Harness(clock: () => time);
-    await h.model.scan();
-    time = now.add(const Duration(hours: 2));
-    h.failure = StateError('broken');
-    await h.model.prepare(h.model.goal);
-    expect(h.model.plan, isNull);
-    expect(h.model.problem, contains('broken'));
   });
 
   test('that nothing can be saved stays said after a scan', () async {

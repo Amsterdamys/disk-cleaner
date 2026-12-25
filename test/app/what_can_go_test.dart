@@ -58,10 +58,10 @@ void main() {
     expect(row('Simulators'), findsNothing, reason: 'not offered');
     expect(find.text('6 things, 58.1 GB'), findsOneWidget);
     for (final (filter, there, gone) in [
-      ('Safe', 'Docker cache', 'Emulator: tablet'),
-      ('Likely fine', 'Emulator: tablet', 'Docker cache'),
-      ('Your call', 'Video files', 'Docker cache'),
-      ('Not offered', 'Simulators', 'Docker cache'),
+      ('Safe to remove', 'Docker cache', 'Emulator: tablet'),
+      ('Probably safe', 'Emulator: tablet', 'Docker cache'),
+      ('Check first', 'Video files', 'Docker cache'),
+      ('Leave alone', 'Simulators', 'Docker cache'),
       ('All', 'Docker cache', 'Simulators'),
     ]) {
       await tester.tap(find.byKey(ValueKey('filter-$filter')));
@@ -69,6 +69,35 @@ void main() {
       expect(row(there), findsOneWidget, reason: filter);
       expect(row(gone), findsNothing, reason: filter);
     }
+  });
+
+  testWidgets('many things of one kind are one row, explained and planned together', (
+    tester,
+  ) async {
+    final h = await open(
+      tester,
+      items: [
+        for (var i = 0; i < 12; i++)
+          judged(item('tmp$i', size: .1, category: 'Temp and crash files'), Tier.t0),
+        judged(item('Docker cache', size: .5, category: 'Docker'), Tier.t0),
+      ],
+    );
+    expect(find.text('Old temporary files'), findsWidgets);
+    expect(row('tmp3'), findsNothing, reason: 'closed at first');
+    expect(find.textContaining('programs that have finished or crashed'), findsOneWidget);
+    await tester.tap(find.text('Add all 12 to the plan · 1.2 GB'));
+    await tester.pump();
+    expect(h.model.plan!.selected, hasLength(12));
+    expect(find.text('All in the plan'), findsOneWidget);
+    await tester.tap(find.text('Take them out'));
+    await tester.pump();
+    expect(h.model.plan!.selected, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('group:t0:Temp and crash files')));
+    await tester.pump();
+    expect(row('tmp3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('group:t0:Temp and crash files')));
+    await tester.pump();
+    expect(row('tmp3'), findsNothing);
   });
 
   testWidgets('searches by name, owner and path', (tester) async {
@@ -124,7 +153,7 @@ void main() {
     expect(h.model.selectedId, 'test:Docker cache');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    expect(h.model.selectedId, 'test:Emulator: tablet');
+    expect(h.model.selectedId, 'test:Idle project');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
@@ -138,7 +167,7 @@ void main() {
       'If you remove it',
       'The device and everything installed in it go.',
       'To get it back',
-      'Your call',
+      'Check first',
       'last used today',
     ]) {
       expect(find.text(text), findsWidgets, reason: text);
@@ -169,6 +198,8 @@ void main() {
       tester,
       items: [judged(emulator, Tier.t2), judged(item('cache'), Tier.t0)],
     );
+    await tester.tap(find.byKey(ValueKey('item-${emulator.id}')));
+    await tester.pump();
     expect(find.text('Wipe its data · 8.4 GB to Trash'), findsOneWidget);
     await tester.tap(find.text('Delete the device · 11.0 GB to Trash'));
     await tester.pump();
@@ -189,7 +220,7 @@ void main() {
     final h = await open(tester, items: [judged(emulator, Tier.notOffered, 'in use by qemu')]);
     h.model.openItem(emulator.id);
     await tester.pump();
-    expect(find.text('Not offered'), findsWidgets);
+    expect(find.text('Leave alone'), findsWidgets);
     expect(find.text('in use by qemu'), findsWidgets);
     expect(find.textContaining('to Trash'), findsNothing);
   });

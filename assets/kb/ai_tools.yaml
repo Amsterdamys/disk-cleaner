@@ -86,3 +86,19 @@ rules:
         label: "Empty it"
         method: delete_contents
     tier: { default: T0 }
+
+  - id: ai.codex.runtime
+    title: "Tools that Codex downloaded"
+    category: "AI coding tools"
+    owner: { id: codex, name: "Codex" }
+    match:
+      path: "~/.cache/codex-runtimes"
+    class: download
+    what: "Programs that Codex downloaded so that it can run code by itself."
+    consequence: "Nothing of yours is lost. Codex downloads them again when it needs them."
+    restore: { text: "Nothing to do: Codex downloads them again.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T2, T0_when: { unused_days: 30 } }

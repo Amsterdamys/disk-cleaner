@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import 'package:disk_cleaner/app/app_model.dart';
 import 'package:disk_cleaner/engine/analysis.dart';
 import 'package:disk_cleaner/engine/items/item.dart';
-import 'package:disk_cleaner/engine/scan/scanner.dart';
 import 'package:disk_cleaner/engine/verdict/judge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,7 +36,7 @@ void main() {
     expect(
       find.bySemanticsLabel(
         '462.0 GB used of 500.0 GB. '
-        '24.5 GB safe, 14.6 GB likely fine, 19.0 GB your call.',
+        '24.5 GB safe to remove, 14.6 GB probably safe, 19.0 GB check first.',
       ),
       findsOneWidget,
     );
@@ -48,12 +45,14 @@ void main() {
 
   testWidgets('categories, each with what can go', (tester) async {
     await scanned(tester);
+    await tester.tap(find.text('Biggest'));
+    await tester.pump();
     final android = find.byKey(const ValueKey('category-Android emulators and SDK'));
     for (final text in [
-      'Android emulators and SDK',
+      'Simulated Android phones',
       '25.6 GB',
-      '14.6 GB likely fine',
-      '11.0 GB your call',
+      '14.6 GB probably safe',
+      '11.0 GB check first',
     ]) {
       expect(
         find.descendant(of: android, matching: find.text(text)),
@@ -71,6 +70,8 @@ void main() {
           judged(item('x$i', size: 20.0 - i, category: c), Tier.t0),
       ],
     );
+    await tester.tap(find.text('Biggest'));
+    await tester.pump();
     final cards = find.byWidgetPredicate(
       (w) =>
           w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('category-'),
@@ -81,6 +82,8 @@ void main() {
 
   testWidgets('a category opens the list with only its things', (tester) async {
     final h = await scanned(tester);
+    await tester.tap(find.text('Biggest'));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('category-Docker')));
     expect([h.model.screen, h.model.categoryFilter], [Screen.whatCanGo, 'Docker']);
   });
@@ -107,21 +110,34 @@ void main() {
     expect(h.model.plan, isNull);
   });
 
-  testWidgets('scanning: folders read, Cancel, old results still there', (tester) async {
+  testWidgets('everything stands under whether it can go, in plain words', (tester) async {
     final h = await scanned(tester);
-    h.scanGate = Completer();
-    unawaited(h.model.scan());
+    for (final text in ['Safe to remove', 'Probably safe', 'Check first', 'Leave alone']) {
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+    String total(Tier t) => tester.widget<Text>(find.byKey(ValueKey('total-${t.name}'))).data!;
+    expect(Tier.values.map(total), ['24.5 GB', '14.6 GB', '19.0 GB', '24.0 GB']);
+    final packages = find.byKey(const ValueKey('group-t0-Project dependencies and build output'));
+    expect(
+      find.descendant(of: packages, matching: find.text('Project files that can be made again')),
+      findsOneWidget,
+    );
+    expect(find.text('Simulated iPhones'), findsNothing, reason: 'what stays is closed at first');
+    await tester.ensureVisible(find.text('Show'));
+    await tester.tap(find.text('Show'));
     await tester.pump();
-    h.report(const ScanProgress(123456, '/h/code'));
-    await tester.pump();
-    expect(find.textContaining('123,456 folders'), findsOneWidget);
-    expect(find.text('Docker'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    expect(h.token.cancelled, isTrue);
-    h.scanGate!.complete();
-    await tester.pumpAndSettle();
-    expect(find.text('Cancel'), findsNothing);
-    expect(find.text('Scan again'), findsOneWidget);
+    expect(find.text('Simulated iPhones', skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('group-t0-Docker')));
+    expect(
+      [h.model.screen, h.model.tierFilter, h.model.categoryFilter],
+      [Screen.whatCanGo, Tier.t0, 'Docker'],
+    );
+  });
+
+  testWidgets('a tier with nothing in it says so', (tester) async {
+    await scanned(tester, items: [exampleItems()[4]]);
+    expect(find.text('Nothing right now.', skipOffstage: false), findsNWidgets(3));
   });
 
   testWidgets('no Full Disk Access: a row says so and opens Settings', (tester) async {

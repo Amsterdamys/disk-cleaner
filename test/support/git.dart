@@ -1,7 +1,7 @@
 import 'dart:io';
 
 /// Runs git with no personal or system configuration.
-void git(String cwd, List<String> args) {
+String git(String cwd, List<String> args) {
   final r = Process.runSync(
     '/usr/bin/git',
     ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
@@ -9,6 +9,7 @@ void git(String cwd, List<String> args) {
     environment: {'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_SYSTEM': '/dev/null'},
   );
   if (r.exitCode != 0) throw StateError('git ${args.join(' ')}: ${r.stderr}');
+  return r.stdout as String;
 }
 
 /// A clone of a local bare repository, committed and pushed.

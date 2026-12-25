@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
 import '../engine/analysis.dart';
@@ -14,13 +12,15 @@ import '../engine/platform/platform_services.dart';
 import '../engine/scan/scanner.dart';
 import '../engine/store/store.dart';
 import '../engine/verdict/judge.dart';
+import '../engine/wire.dart';
 
 enum Screen { overview, whatCanGo, plan, history, settings }
 
 typedef AnalyseDisk = Future<Analysis> Function(
   Settings settings,
   VolumeFacts volume,
-  List<RunningApp> apps, {
+  List<RunningApp> apps,
+  int expectedFiles, {
   required void Function(ScanProgress) onProgress,
   required CancelToken cancel,
 });
@@ -44,6 +44,7 @@ class AppModel extends ChangeNotifier {
     required this.home,
     required this._analyse,
     required this._run,
+    this.saved,
     this.clock = DateTime.now,
   }) : problem = store.lastProblem,
        settings = store.loadSettings(),
@@ -54,6 +55,9 @@ class AppModel extends ChangeNotifier {
   final DiskReader disk;
   final String home;
   final DateTime Function() clock;
+
+  /// Where the last result is kept for the next start.
+  final SavedScan? saved;
   final AnalyseDisk _analyse;
   final RunPlan _run;
 
@@ -62,9 +66,11 @@ class AppModel extends ChangeNotifier {
   VolumeFacts? volume;
   bool fullDiskAccess = true;
 
-  /// The last finished scan. It stays while the next one runs.
+  /// The last finished scan. It stays while the next one runs. A new one is made only when
+  /// the person asks for it.
   Analysis? analysis;
   ScanProgress? scanning;
+  DateTime scanStarted = DateTime(0);
   CancelToken? _cancel;
   Future<void>? _scan;
 
@@ -82,7 +88,7 @@ class AppModel extends ChangeNotifier {
   /// Something that went wrong, for the person to read.
   String? problem;
 
-  /// What "What can go" shows.
+  /// What "What can go" shows. [selectedId] is an item, or a group of them.
   Tier? tierFilter;
   String? categoryFilter;
   String search = '';
@@ -110,9 +116,9 @@ class AppModel extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    analysis = saved?.load();
     await _refresh();
     _changed();
-    if (store.scans().isNotEmpty) await scan();
   }
 
   Future<void> _refresh() async {
@@ -152,6 +158,7 @@ class AppModel extends ChangeNotifier {
   Future<void> _runScan() async {
     final cancel = _cancel = CancelToken();
     scanning = const ScanProgress(0, '');
+    scanStarted = clock();
     if (store.notSaved == null || problem != store.notSaved) problem = null;
     needsScan = false;
     _changed();
@@ -164,6 +171,7 @@ class AppModel extends ChangeNotifier {
         settings,
         facts,
         apps,
+        analysis?.files ?? 0,
         onProgress: (p) {
           if (cancel.cancelled) return;
           scanning = p;
@@ -198,22 +206,11 @@ class AppModel extends ChangeNotifier {
     history = store.history();
   }
 
-  /// Things change: what was read longer ago is not a ground to remove anything.
-  static const _fresh = Duration(hours: 1);
-  bool get _old => analysis == null || clock().difference(analysis!.finished) > _fresh;
-
-  Future<bool> _readAgain() async {
-    go(Screen.overview);
-    await (_scan ?? scan());
-    return !_old;
-  }
-
   // The plan
 
   /// Prepares a plan that frees [goal] bytes; 0 means everything safe.
-  Future<void> prepare(int goal) async {
+  void prepare(int goal) {
     if (analysis == null || removing) return;
-    if (_old && !await _readAgain()) return;
     plan = makePlan(analysis!.items, goal, disk, clock());
     report = null;
     go(Screen.plan);
@@ -270,6 +267,29 @@ class AppModel extends ChangeNotifier {
     _changed();
   }
 
+  /// Puts all of [items] that may go into the plan, each with its smallest action.
+  void addAll(Iterable<JudgedItem> items) {
+    final a = analysis;
+    if (a == null || removing) return;
+    report = null;
+    final wanted = {for (final j in items) j.item.id};
+    final fresh = plan == null;
+    plan ??= makePlan(a.items, goal, disk, clock());
+    for (final r in plan!.rows) {
+      if (wanted.contains(r.item.item.id)) {
+        r.selected = true;
+      } else if (fresh) {
+        r.selected = false;
+      }
+    }
+    _changed();
+  }
+
+  void removeAll(Iterable<JudgedItem> items) {
+    final gone = {for (final j in items) j.item.id};
+    toggleAll(plan?.rows.where((r) => gone.contains(r.item.item.id)) ?? const [], false);
+  }
+
   void removeFromPlan(Item item) {
     toggleAll(plan?.rows.where((r) => r.item.item.id == item.id) ?? const [], false);
   }
@@ -281,14 +301,6 @@ class AppModel extends ChangeNotifier {
   Future<void> confirm({bool dryRun = false}) async {
     final p = plan;
     if (p == null || removing || p.selected.isEmpty) return;
-    if (!dryRun && _old) {
-      if (!await _readAgain()) return;
-      screen = Screen.plan;
-      return say(
-        'The disk was read more than an hour ago, so it was read again. Nothing was removed; '
-        'please look at the plan once more.',
-      );
-    }
     running = (done: 0, total: p.selected.length, title: '', dryRun: dryRun);
     report = null;
     screen = Screen.plan;
@@ -314,8 +326,24 @@ class AppModel extends ChangeNotifier {
     if (dryRun) return _changed();
     plan = null;
     _saveAgain();
+    await _refresh();
+    if (report case final r?) _takeOut(r);
     reloadHistory();
-    unawaited(scan());
+  }
+
+  /// Takes what [r] removed out of the result, so that it need not be read again.
+  void _takeOut(RunReport r) {
+    final a = analysis;
+    if (a == null) return;
+    analysis = a.after({
+      for (final row in r.rows)
+        if (row.done) row.row.item.item.id: row.row.action,
+    }, volume ?? a.volume);
+    _keep();
+  }
+
+  void _keep() {
+    if (analysis case final a?) saved?.save(a);
   }
 
   void closeReport() {
@@ -331,6 +359,12 @@ class AppModel extends ChangeNotifier {
     search = '';
     selectedId = null;
     go(Screen.whatCanGo);
+  }
+
+  /// Opens the things of one category that are in one tier.
+  void openGroup(Tier tier, String name) {
+    openCategory(name);
+    tierFilter = tier;
   }
 
   void openItem(String id) {
@@ -422,6 +456,7 @@ class AppModel extends ChangeNotifier {
               ? JudgedItem(j.item, const Verdict(Tier.notOffered, 'you chose to never touch it'))
               : j,
       ]);
+      _keep();
     }
     if (plan case final old? when !removing) {
       plan = Plan(old.goal, [

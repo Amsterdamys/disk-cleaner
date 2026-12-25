@@ -46,4 +46,26 @@ void main() {
       );
     }
   });
+
+  test('known things have a name', () async {
+    final d = FakeDisk();
+    for (final p in [
+      '/h/.npm/_npx/a/x', '/h/.local/share/mise/installs/go/x', '/h/.dartServer/a/x', //
+      '/h/.cache/codex-runtimes/a/x',
+    ]) {
+      d.file(p, 2 * mb);
+    }
+    d.file('/h/java_error_in_someide.hprof', 600 * mb);
+    final m = await matchAll(d);
+    expect(
+      m.keys,
+      containsAll([
+        'npm.npx',
+        'toolchain.mise',
+        'dart.analysis',
+        'ai.codex.runtime',
+        'crash.jetbrains',
+      ]),
+    );
+  });
 }

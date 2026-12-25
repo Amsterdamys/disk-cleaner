@@ -8,7 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 /// The whole way through the real app, over a home folder made for this test: scan, plan,
-/// remove, History, Restore. It scans and removes nothing outside that folder.
+/// remove, History, Restore. It scans and removes nothing outside that folder. It scans in its
+/// own process, for the test tool hides where the other one starts: see test_app/ for that.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,7 +50,7 @@ void main() {
   });
 
   testWidgets('scan, plan, remove, restore', (tester) async {
-    final m = model = await makeModel(home: home.path, roots: [home.path]);
+    final m = model = await makeModel(home: home.path, roots: [home.path], ownProcess: false);
     await m.start();
     // One step of 10 GB above what is free now, so there is a goal on any Mac.
     m.saveSettings(m.settings.copyWith(targetBytes: m.volume!.free + 10000000000));
@@ -86,7 +87,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.textContaining('Remove '));
-    await until(() => m.report != null && m.scanning == null);
+    await until(() => m.report != null && !m.removing);
+    expect(m.scanning, isNull, reason: 'nothing is read again by itself');
     expect(m.report!.rows.map((r) => [r.skipped, r.error]), everyElement([null, null]));
     expect([project.existsSync(), emulator.existsSync()], [false, false]);
     expect(File('${home.path}/code/shop/package.json').existsSync(), isTrue);

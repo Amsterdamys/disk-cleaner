@@ -9,7 +9,7 @@ class FakePlatform implements PlatformServices {
   FakePlatform({this.trashFolder = '/nowhere', this.apps = const [], this.access = true});
 
   final String trashFolder;
-  final List<RunningApp> apps;
+  List<RunningApp> apps;
   bool access;
   VolumeFacts Function() facts = () => const VolumeFacts(total: 500000000000, free: 38000000000);
   void Function(String path)? beforeTrash;

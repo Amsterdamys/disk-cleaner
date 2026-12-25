@@ -39,6 +39,7 @@ Verdict judge(Item item, Guard guard, OpenFiles open, DateTime now) {
       (process != null && open.processMatches(process, item.held.argsContain)))
     return Verdict(Tier.notOffered, 'it is running');
 
+  if (item.refusal case final why?) return Verdict(Tier.notOffered, why);
   if (item.actions.isEmpty) return const Verdict(Tier.notOffered, 'explained only');
 
   final v = _byRule(item, now);
@@ -50,7 +51,11 @@ Verdict judge(Item item, Guard guard, OpenFiles open, DateTime now) {
 }
 
 Verdict _byRule(Item item, DateTime now) {
-  if (item.candidate) return Verdict(item.tier.base, 'not identified');
+  if (item.candidate)
+    return Verdict(
+      item.tier.base,
+      item.category == 'Unrecognised' ? 'not recognised: look inside first' : 'only you can judge',
+    );
   String? missed;
   for (final tier in const [Tier.t0, Tier.t1]) {
     final when = item.tier.when[tier];
@@ -62,6 +67,7 @@ Verdict _byRule(Item item, DateTime now) {
   return Verdict(
     item.tier.base,
     missed ??
+        item.tier.reason ??
         switch (item.tier.base) {
           Tier.t0 => 'it comes back by itself',
           Tier.t1 => 'likely not needed',

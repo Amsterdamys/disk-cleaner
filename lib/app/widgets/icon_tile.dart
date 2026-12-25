@@ -41,6 +41,9 @@ class IconTile extends StatelessWidget {
       'Trash' => (Icons.delete_outline, TileColor.grey),
       'Temp and crash files' => (Icons.hourglass_empty_outlined, TileColor.pink),
       'macOS' => (Icons.laptop_mac_outlined, TileColor.grey),
+      'Git worktrees' => (Icons.account_tree_outlined, TileColor.orchid),
+      'App data' => (Icons.folder_special_outlined, TileColor.violet),
+      'Your files' => (Icons.description_outlined, TileColor.pink),
       'Projects' => (Icons.folder_copy_outlined, TileColor.violet),
       _ => (Icons.question_mark_outlined, TileColor.grey),
     };

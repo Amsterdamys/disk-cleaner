@@ -63,8 +63,8 @@ class ItemCard extends StatelessWidget {
                   ),
                   SelectableText(item.what, style: const TextStyle(fontSize: 16)),
                   if (offered) ...[
-                    _Fact('If you remove it', item.consequence),
-                    _Fact('To get it back', wayBack(item)),
+                    Fact('If you remove it', item.consequence),
+                    Fact('To get it back', wayBack(item)),
                   ],
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,7 +123,7 @@ class ItemCard extends StatelessWidget {
     return Row(
       spacing: 14,
       children: [
-        IconTile.category(item.candidate ? 'Unrecognised' : item.category, size: 52),
+        IconTile.category(item.category, size: 52),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,8 +217,9 @@ String classWord(ItemClass cls) => switch (cls) {
   ItemClass.unknown => 'not identified',
 };
 
-class _Fact extends StatelessWidget {
-  const _Fact(this.name, this.text);
+/// A small heading and what it says.
+class Fact extends StatelessWidget {
+  const Fact(this.name, this.text, {super.key});
   final String name, text;
 
   @override

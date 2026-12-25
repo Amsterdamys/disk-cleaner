@@ -84,3 +84,19 @@ rules:
         label: "Delete it"
         method: delete
     tier: { default: none, T0_when: { owned_by_user: true } }
+
+  - id: crash.jetbrains
+    title: "Memory dump of a crashed code editor"
+    category: "Temp and crash files"
+    owner: { id: jetbrains, name: "JetBrains" }
+    match:
+      path: "~/java_error_in_{name}.hprof"
+    class: cache
+    what: "A copy of the memory of the editor “{name}” from the moment it ran out of memory. Only its makers can use it."
+    consequence: "Nothing breaks. You can no longer send it to JetBrains."
+    restore: { text: "Cannot be brought back.", minutes: 0 }
+    actions:
+      - id: delete
+        label: "Delete it"
+        method: delete
+    tier: { default: T0 }

@@ -68,6 +68,38 @@ rules:
         method: delete_contents
     tier: { default: T0 }
 
+  - id: npm.npx
+    title: "Tools that npx downloaded"
+    category: "Package manager caches"
+    owner: { id: npm, name: "npm" }
+    match:
+      path: "~/.npm/_npx"
+    class: download
+    what: "Small command-line tools that npx downloaded to run them once."
+    consequence: "Nothing breaks. npx downloads a tool again when it is needed."
+    restore: { text: "Nothing to do: npx downloads them again by itself.", minutes: 2 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T2, T0_when: { unused_days: 14 } }
+
+  - id: dart.analysis
+    title: "Dart analysis cache"
+    category: "Package manager caches"
+    owner: { id: dart, name: "Dart" }
+    match:
+      path: "~/.dartServer"
+    class: cache
+    what: "What code editors worked out about your Dart and Flutter code, kept so that they start faster."
+    consequence: "Nothing breaks. The editor is slower the next time it opens a project."
+    restore: { text: "Nothing to do: the editor makes it again by itself.", minutes: 5 }
+    actions:
+      - id: clear
+        label: "Empty it"
+        method: delete_contents
+    tier: { default: T0 }
+
   - id: pnpm.store
     title: "pnpm store"
     category: "Package manager caches"

@@ -27,6 +27,7 @@ class RecogniserInput {
     required this.paths,
     this.staleDays = 90,
     this.candidateBytes = 500000000,
+    this.onCheck,
   });
 
   final ScanResult scan;
@@ -38,6 +39,9 @@ class RecogniserInput {
   final DateTime now;
   final UserPaths paths;
   final int staleDays, candidateBytes;
+
+  /// Told how much of the checking is done, 0 to 1.
+  final void Function(double share)? onCheck;
 
   String short(String path) =>
       path.startsWith('${paths.home}/') ? '~${path.substring(paths.home.length)}' : path;

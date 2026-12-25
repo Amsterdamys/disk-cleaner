@@ -7,8 +7,9 @@ only what you approve. It is made for people who develop software on a Mac.
 
 ## What it does
 
-- Reads the disk and names the big things: emulators, project dependencies, package caches,
-  sessions of AI coding tools, temporary folders, apps, and what it does not recognise.
+- Reads the disk and sorts it: what is safe to remove, what probably is, what to check first and
+  what to leave alone, each in plain categories with their size.
+- Names the big things: emulators, project dependencies, git worktrees, package caches, sessions of AI coding tools, temporary folders, apps, and what it does not recognise.
 - Says for each one what it is, who it belongs to, whether it is in use, what happens if it goes
   and how to get it back.
 - Prepares a plan that reaches the free space you want. You switch rows on or off, try a dry run,
@@ -18,9 +19,10 @@ only what you approve. It is made for people who develop software on a Mac.
 
 | Mark | Meaning | In a plan |
 |---|---|---|
-| Safe | Rebuilds or downloads itself | Switched on |
-| Likely fine | Not used for a long time | Switched on when the goal needs it |
-| Your call | Only you can judge it | Never switched on for you |
+| Safe to remove | Comes back by itself when it is needed | Switched on |
+| Probably safe | Not used for a long time, and there is a way back | Switched on when the goal needs it |
+| Check first | It can go, but you may miss it | Never switched on for you |
+| Leave alone | In use, or work could be lost; the reason is shown | Not offered |
 
 Docker, iOS simulators, Homebrew and apps are shown and explained, but not cleaned yet. There is
 no AI in this version. The full design is in
@@ -41,6 +43,7 @@ flutter pub get
 make run     # start it
 make check   # analyze and test
 make build   # build/macos/Build/Products/Release/Disk Cleaner.app
+make check-app # build it, then test its scan process and a removal over folders made for it
 ```
 
 `integration_test/` runs inside the real app and touches only folders it makes itself:

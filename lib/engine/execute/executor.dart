@@ -6,6 +6,8 @@ import '../disk/disk_reader.dart';
 import '../disk/size.dart';
 import '../evidence/git_state.dart';
 import '../evidence/open_files.dart';
+import '../evidence/usage.dart';
+import '../evidence/worktrees.dart';
 import '../guard/fingerprint.dart';
 import '../guard/guard.dart';
 import '../items/item.dart';
@@ -163,7 +165,7 @@ class Executor {
     return _open!;
   }
 
-  static Future<({int bytes, DateTime? newest})> _measure(String path) =>
+  static Future<({int bytes, DateTime? newest, bool mounted})> _measure(String path) =>
       Isolate.run(() => measureTree(BulkDiskReader(), path));
 
   /// Why [row] must not be carried out now; null when it may.
@@ -190,6 +192,7 @@ class Executor {
 
       final measured = await _measure(path);
       if (measured.newest case final t? when newest == null || t.isAfter(newest)) newest = t;
+      if (method == Method.worktree && measured.mounted) return 'another disk is mounted in it';
       final planned = row.prints[path];
       final now = Fingerprint.of(disk, path, measured.bytes);
       if (planned == null || now == null) return 'changed since the plan';
@@ -218,21 +221,43 @@ class Executor {
     final held = item.held;
     if (held.processName != null && open.processMatches(held.processName!, held.argsContain))
       return 'it is running';
+    // One that ran during the scan was named in the verdict already.
+    if (held.ownerRunning && item.ownerRunningName == null) {
+      final app = runningOwner(item.ownerName, await platform.runningApps());
+      if (app != null) return 'quit ${app.name} first';
+    }
     for (final path in item.paths) {
       for (final lock in held.lockFiles) {
         if (disk.stat('$path/$lock') != null) return 'it is running';
       }
     }
 
-    if (item.checkGit || !item.cls.replaceable) {
+    final main = item.worktreeOf;
+    if (main != null) {
+      final why = await _copyRefusal(main, present.single, method);
+      if (why != null) return why;
+    }
+    if (main != null || item.checkGit || !item.cls.replaceable) {
       for (final path in present) {
         for (final repo in await findRepos(disk, path)) {
+          if (main != null && repo == path) continue; // checked as a copy
           final state = await gitState(runner, repo);
           if (!state.clean) return 'it holds unpushed work: ${state.reason}';
         }
       }
     }
     return null;
+  }
+
+  /// Why the copy of [main] at [path] must stay. Its branch is safe in the project.
+  Future<String?> _copyRefusal(String main, String path, Method method) async {
+    final tree = (await linkedWorktrees(runner, main)).where((t) => t.path == path).firstOrNull;
+    if (tree == null) return 'it is no longer a copy that git knows';
+    final state = await worktreeState(runner, main, tree);
+    if (state.refusal != null) return state.refusal;
+    return state.own.isNotEmpty && method != Method.trash
+        ? 'files in it exist nowhere else: ${state.own.join(', ')}'
+        : null;
   }
 
   int? _save(int? id, HistoryEntry entry) {
@@ -272,6 +297,15 @@ class Executor {
             entry = entry.copyWith(trashed: {...entry.trashed, path: r.location!});
             id = _save(id, entry);
           }
+        } else if (row.action.method == Method.worktree) {
+          // Without --force: git looks once more, and refuses when there is work in it.
+          final r = await runner.run(
+            'git',
+            ['worktree', 'remove', path],
+            cwd: item.worktreeOf,
+            limit: const Duration(minutes: 10),
+          );
+          if (!r.ok) problems.add('git did not remove it: ${r.stderr.trim().split('\n').first}');
         } else {
           final contentsOnly = row.action.method != Method.delete;
           final keep = row.action.keep;

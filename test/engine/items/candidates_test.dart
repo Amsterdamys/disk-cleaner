@@ -18,7 +18,7 @@ void main() {
     );
     expect(c.single.paths, ['/h/lab/out/frames']);
     expect(c.single.bytes, 900 * mb);
-    expect(c.single.what, 'Not identified yet.');
+    expect(c.single.what, 'A folder in “lab” that this app does not know.');
     expect(c.single.consequence, 'Unknown. Look inside before you decide.');
     expect(c.single.category, 'Unrecognised');
     expect(c.single.cls, ItemClass.unknown);
@@ -145,5 +145,38 @@ void main() {
       ..file('/h/Library/Application Support/Editor/x', 2 * gb)
       ..file('/h/.npm/_cacache/x', 1 * gb);
     expect((await recogniseOn(d)).fold(0, (s, i) => s + i.bytes), 6 * gb);
+  });
+
+  test('what the place says about a thing', () async {
+    for (final (path, category, title) in [
+      ('/h/Downloads/film/x', 'Downloads', 'film'),
+      ('/h/Documents/scans/x', 'Your files', 'scans'),
+      ('/h/Library/Application Support/Acme/Notes/x', 'App data', 'Data of Acme: Notes'),
+      ('/h/Library/Application Support/Pear/models/x', 'App data', 'Data of Pear: models'),
+      ('/h/Library/Containers/com.pear.PearNotes/Data/x', 'App data', 'Data of PearNotes'),
+      ('/h/.pear/pictures/x', 'App data', 'Data of pear: pictures'),
+      ('/h/.cache/pear/big/x', 'App data', 'Data of pear: big'),
+      ('/h/lab/env/lib/python3.12/site-packages/x', 'Unrecognised', 'Python packages in lab'),
+      ('/h/lab/tmp/hf/x', 'Unrecognised', 'hf in lab'),
+      ('/h/code/llm/out/x', 'Unrecognised', 'out in llm'),
+      ('/h/big/x', 'Unrecognised', 'big'),
+      ('/Library/Updates/1/x', 'macOS', 'macOS updates'),
+      ('/private/var/vm/x', 'macOS', 'Memory that macOS keeps on the disk'),
+    ]) {
+      final i = (await candidates(
+        FakeDisk()
+          ..file(path, 700 * mb)
+          ..file('${path}2', 100 * mb),
+      )).single;
+      expect([i.category, i.title], [category, title], reason: path);
+      expect(i.what, isNot(contains('Not identified')), reason: path);
+    }
+  });
+
+  test('a folder of macOS in the Library is never offered', () async {
+    final i = (await candidates(
+      FakeDisk()..file('/h/Library/Containers/com.apple.geod/Data/tmp/x', 700 * mb),
+    )).single;
+    expect([i.category, i.actions, i.refusal], ['macOS', isEmpty, 'a part of macOS keeps it']);
   });
 }

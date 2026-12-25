@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:disk_cleaner/engine/disk/bulk_disk_reader.dart';
 import 'package:disk_cleaner/engine/evidence/open_files.dart';
+import 'package:disk_cleaner/engine/evidence/usage.dart';
 import 'package:disk_cleaner/engine/execute/executor.dart';
 import 'package:disk_cleaner/engine/guard/guard.dart';
 import 'package:disk_cleaner/engine/items/item.dart';
@@ -413,5 +414,88 @@ void main() {
       [10000000000, 12000000000, 2000000000],
     );
     expect(r.gap, isNull);
+  });
+
+  group('worktrees', () {
+    late String repo, tree;
+
+    setUp(() {
+      repo = pushedRepo((Directory('${w.home}/code')..createSync()).path);
+      tree = '$repo-fix';
+      git(repo, ['worktree', 'add', '-q', '-b', 'fix', tree]);
+      writeBytes('$tree/a.txt', 50000);
+      git(tree, ['commit', '-qam', 'only here']);
+    });
+
+    JudgedItem copy({Method method = Method.worktree}) {
+      final base = item('fix', cls: ItemClass.build, method: method, paths: [tree], size: .001);
+      return judged(
+        Item(
+          id: base.id,
+          ruleId: 'git.worktree',
+          title: base.title,
+          category: 'Git worktrees',
+          ownerName: 'x',
+          what: base.what,
+          consequence: base.consequence,
+          cls: method == Method.trash ? ItemClass.state : ItemClass.build,
+          paths: base.paths,
+          bytes: base.bytes,
+          actions: base.actions,
+          restore: base.restore,
+          tier: const TierRule(Tier.t2),
+          worktreeOf: repo,
+        ),
+        Tier.t2,
+      );
+    }
+
+    Future<RowResult> go(JudgedItem j) async => (await w.go(w.plan([j]))).rows.single;
+
+    test('git removes a clean one, and the branch stays', () async {
+      final r = await go(copy());
+      expect([r.skipped, r.error], [null, null]);
+      expect(Directory(tree).existsSync(), isFalse);
+      expect(git(repo, ['worktree', 'list']).trim().split('\n'), hasLength(1));
+      expect(git(repo, ['log', '-1', '--format=%s', 'fix']).trim(), 'only here');
+    });
+
+    test('work that came after the scan holds it back', () async {
+      File('$tree/new.txt').writeAsStringSync('x');
+      expect((await go(copy())).skipped, contains('not committed'));
+      expect(File('$tree/new.txt').existsSync(), isTrue);
+    });
+
+    test('a file that is only there never goes for good', () async {
+      File('$repo/.git/info/exclude').writeAsStringSync('.env\n');
+      File('$tree/.env').writeAsStringSync('SECRET=1');
+      expect((await go(copy())).skipped, 'files in it exist nowhere else: .env');
+      final r = await go(copy(method: Method.trash));
+      expect([r.skipped, r.error], [null, null]);
+      expect(w.platform.trashed, hasLength(1));
+    });
+
+    test('a repository inside it holds it back', () async {
+      File('$repo/.git/info/exclude').writeAsStringSync('inner\n');
+      Directory('$tree/inner').createSync();
+      git('$tree/inner', ['init', '-q']);
+      expect((await go(copy())).skipped, isNotNull);
+      expect(Directory('$tree/inner').existsSync(), isTrue);
+    });
+
+    test('what is no copy of that project any more stays', () async {
+      git(repo, ['worktree', 'lock', tree]);
+      expect((await go(copy())).skipped, contains('locked'));
+      git(repo, ['worktree', 'unlock', tree]);
+      File('$tree/.git').deleteSync();
+      expect((await go(copy())).skipped, isNotNull);
+      expect(File('$tree/a.txt').existsSync(), isTrue);
+    });
+  });
+
+  test('an app opened after the scan keeps its cache', () async {
+    final j = w.thing('Example', held: const HeldBy(ownerRunning: true));
+    w.platform.apps = const [RunningApp('x.example', 'Example')];
+    expect((await w.go(w.plan([j]))).rows.single.skipped, 'quit Example first');
   });
 }

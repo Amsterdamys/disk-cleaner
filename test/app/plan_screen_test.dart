@@ -28,7 +28,10 @@ void main() {
     await planned(tester);
     expect(find.text('Plan: free 42.0 GB'), findsOneWidget);
     expect(
-      find.text('39.1 GB selected · 24.5 GB at once, 14.6 GB when the Trash is emptied'),
+      find.text(
+        '39.1 GB selected · 24.5 GB at once, 14.6 GB when the Trash is emptied · '
+        'from the scan just now',
+      ),
       findsOneWidget,
     );
     expect(find.text('Remove 39.1 GB'), findsOneWidget);
@@ -63,7 +66,7 @@ void main() {
     );
     final group = find.byKey(const ValueKey('group-t0-Package manager caches'));
     expect(
-      find.descendant(of: group, matching: find.text('Package manager caches: 4 things')),
+      find.descendant(of: group, matching: find.text('Downloaded packages: 4 things')),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('row-cache 0')), findsNothing);
@@ -76,7 +79,7 @@ void main() {
     await tester.pump();
     expect(h.model.plan!.selected, hasLength(7));
 
-    await tester.tap(find.text('Package manager caches: 4 things'));
+    await tester.tap(find.text('Downloaded packages: 4 things'));
     await tester.pump();
     await tester.tap(rowSwitch('cache 0'));
     await tester.pump();
@@ -92,7 +95,7 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Remove 39.1 GB')).dy),
       reason: 'seen before the button, not under a long list',
     );
-    expect(find.textContaining('Your call'), findsWidgets);
+    expect(find.textContaining('Check first'), findsWidgets);
   });
 
   testWidgets('a second confirmation lists what cannot be undone', (tester) async {
@@ -173,7 +176,10 @@ void main() {
     await tester.tap(empty);
     await tester.pump();
     expect(h.model.plan!.emptyAtEnd, isTrue);
-    expect(find.text('39.1 GB selected · free as soon as it finishes'), findsOneWidget);
+    expect(
+      find.text('39.1 GB selected · free as soon as it finishes · from the scan just now'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Remove 39.1 GB'));
     await tester.pumpAndSettle();
     expect(

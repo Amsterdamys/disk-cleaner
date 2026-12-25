@@ -65,6 +65,7 @@ class _PressableState extends State<Pressable> {
       selected: widget.selected,
       child: InkWell(
         onTap: widget.onTap,
+        mouseCursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
         focusNode: widget.focusNode,
         borderRadius: radius,
         hoverColor: Colors.transparent,

@@ -22,10 +22,33 @@ class CancelToken {
 
 class ScanCancelled implements Exception {}
 
+enum ScanStep { reading, checking }
+
 class ScanProgress {
-  const ScanProgress(this.folders, this.current);
-  final int folders;
+  const ScanProgress(
+    this.folders,
+    this.current, {
+    this.files = 0,
+    this.bytes = 0,
+    this.share = 0,
+    this.step = ScanStep.reading,
+  });
+
+  final int folders, files, bytes;
   final String current;
+
+  /// How much of the whole work is done, 0 to 1.
+  final double share;
+  final ScanStep step;
+
+  ScanProgress at(double share, [ScanStep? step]) => ScanProgress(
+    folders,
+    current,
+    files: files,
+    bytes: bytes,
+    share: share,
+    step: step ?? this.step,
+  );
 }
 
 /// What a scan covers, in order (other users' homes are left out in this version).
@@ -52,13 +75,13 @@ class _Order {
 }
 
 class _Done {
-  _Done(this.id, this.node, this.left, this.folders, this.unreadable);
+  _Done(this.id, this.node, this.left, this.folders, this.files, this.bytes, this.unreadable);
   final int id;
   final DirNode node;
 
   /// Folders below [node] that were not read; each parent is inside [node].
   final List<_Job> left;
-  final int folders;
+  final int folders, files, bytes;
   final List<String> unreadable;
 }
 
@@ -87,7 +110,7 @@ class Scanner {
     final order = [for (final j in jobs) j.path];
     final found = <DirNode>[];
     final unreadable = <String>[];
-    var folders = 0;
+    var folders = 0, files = 0, bytes = 0;
     final sinceReport = Stopwatch()..start();
     var reported = false;
 
@@ -99,12 +122,14 @@ class Scanner {
         job.parent!.children.add(done.node);
       }
       folders += done.folders;
+      files += done.files;
+      bytes += done.bytes;
       unreadable.addAll(done.unreadable);
       done.left.forEach(enqueue);
       if (onProgress != null && (!reported || sinceReport.elapsedMilliseconds >= 100)) {
         reported = true;
         sinceReport.reset();
-        onProgress(ScanProgress(folders, job.path));
+        onProgress(ScanProgress(folders, job.path, files: files, bytes: bytes));
       }
     }
 
@@ -220,7 +245,7 @@ _Done _walk(DiskReader disk, _Order order) {
   final stack = [_Job(order.name, order.path, order.device, order.modified, null)];
   final nodes = <DirNode?>[root];
   final unreadable = <String>[];
-  var folders = 0;
+  var folders = 0, files = 0, bytes = 0;
 
   while (stack.isNotEmpty && folders < _foldersPerJob) {
     final job = stack.removeLast();
@@ -244,6 +269,8 @@ _Done _walk(DiskReader disk, _Order order) {
         continue;
       }
       node.fileCount++;
+      files++;
+      bytes += e.allocated;
       if (e.modified.isAfter(node.newest)) node.newest = e.modified;
       if (e.linkCount > 1) {
         node.links.add(HardLink(e.name, e.device, e.inode, e.allocated, e.modified));
@@ -262,7 +289,7 @@ _Done _walk(DiskReader disk, _Order order) {
     }
   }
   _fold(root, open);
-  return _Done(order.id, root, stack, folders, unreadable);
+  return _Done(order.id, root, stack, folders, files, bytes, unreadable);
 }
 
 void _mark(DirNode node, String name) {

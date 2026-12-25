@@ -216,3 +216,15 @@ rules:
     consequence: "Removing its files by hand would break it. Disk Cleaner will be able to clean this in a later version."
     restore: { text: "Nothing is removed here.", minutes: 0 }
     tier: { default: none }
+
+  - id: toolchain.mise
+    title: "Languages and tools installed with mise"
+    category: "Language versions"
+    owner: { id: mise, name: "mise" }
+    match:
+      path: "~/.local/share/mise/installs"
+    class: state
+    what: "Versions of programming languages and tools, such as Go or Node, installed with mise."
+    consequence: "Projects that need one of these versions stop working until it is installed again."
+    restore: { text: "Nothing is removed here.", minutes: 0 }
+    tier: { default: none }

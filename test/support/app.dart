@@ -11,6 +11,7 @@ import 'package:disk_cleaner/engine/platform/platform_services.dart';
 import 'package:disk_cleaner/engine/scan/scanner.dart';
 import 'package:disk_cleaner/engine/store/store.dart';
 import 'package:disk_cleaner/engine/verdict/judge.dart';
+import 'package:disk_cleaner/engine/wire.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,14 +64,20 @@ Analysis exampleAnalysis([List<JudgedItem>? items, DateTime? finished]) => Analy
   tree: const [],
   unreadBytes: 60 * gb,
   unreadable: const [],
+  files: 5000,
 );
 
 /// The app model with everything around it under the test's control.
 class Harness {
-  Harness({Store? store, bool access = true, List<JudgedItem>? items, DateTime Function()? clock})
-    : store = store ?? Store.memory(),
-      platform = FakePlatform(access: access),
-      result = exampleAnalysis(items) {
+  Harness({
+    Store? store,
+    bool access = true,
+    List<JudgedItem>? items,
+    DateTime Function()? clock,
+    SavedScan? saved,
+  }) : store = store ?? Store.memory(),
+       platform = FakePlatform(access: access),
+       result = exampleAnalysis(items) {
     addTearDown(this.store.close);
     model = AppModel(
       platform: platform,
@@ -78,15 +85,18 @@ class Harness {
       disk: disk,
       home: '/h',
       clock: clock ?? () => now,
-      analyse: (settings, volume, apps, {required onProgress, required cancel}) async {
-        scans++;
-        report = onProgress;
-        token = cancel;
-        await scanGate?.future;
-        if (cancel.cancelled) throw ScanCancelled();
-        if (failure != null) throw failure!;
-        return finished == null ? result : exampleAnalysis(null, finished);
-      },
+      saved: saved,
+      analyse:
+          (settings, volume, apps, expectedFiles, {required onProgress, required cancel}) async {
+            scans++;
+            expected = expectedFiles;
+            report = onProgress;
+            token = cancel;
+            await scanGate?.future;
+            if (cancel.cancelled) throw ScanCancelled();
+            if (failure != null) throw failure!;
+            return finished == null ? result : exampleAnalysis(null, finished);
+          },
       run: (settings, plan, {required dryRun, required onProgress}) async {
         runs.add(dryRun);
         progress = onProgress;
@@ -121,7 +131,7 @@ class Harness {
   late void Function(ScanProgress) report;
   late void Function(int, int, String) progress;
   late CancelToken token;
-  int scans = 0;
+  int scans = 0, expected = 0;
   final runs = <bool>[];
 }
 
