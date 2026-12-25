@@ -70,6 +70,7 @@ class Rule {
     required this.actions,
     required this.tier,
     this.also = const [],
+    this.foldersOnly = false,
     this.groupAll = false,
     this.checkGit = false,
     this.held = const HeldBy(),
@@ -83,6 +84,9 @@ class Rule {
 
   /// Sibling paths that belong to the same item, with `{names}` still in them.
   final List<String> also;
+
+  /// A file that fits the path is not a match.
+  final bool foldersOnly;
 
   /// All matches form one item.
   final bool groupAll;

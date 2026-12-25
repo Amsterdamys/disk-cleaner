@@ -71,7 +71,7 @@ class _Reader {
     final owner = map['owner'] as YamlMap;
     _only(owner, const {'id', 'name'});
     final match = map['match'] as YamlMap;
-    _only(match, const {'path', 'also', 'contains', 'min_bytes'});
+    _only(match, const {'path', 'type', 'also', 'contains', 'min_bytes'});
     final restore = map['restore'] as YamlMap;
     _only(restore, const {'text', 'minutes', 'data_lost'});
 
@@ -96,6 +96,11 @@ class _Reader {
       also: [for (final a in _list(match['also'])) ?expandVariables(a, variables)],
       contains: match['contains'] as String?,
       minBytes: match['min_bytes'] as int? ?? 0,
+      foldersOnly: switch (match['type']) {
+        null || 'any' => false,
+        'dir' => true,
+        final t => _fail('unknown type "$t"'),
+      },
       groupAll: switch (map['group']) {
         null || 'each' => false,
         'all' => true,

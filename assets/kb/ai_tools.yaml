@@ -9,6 +9,7 @@ rules:
       path:
         - "/private/tmp/claude-*/s/{session}"
         - "/private/tmp/claude-*/{project}/{session}"
+      type: dir
     class: cache
     what: "Temporary files that Claude Code wrote while it worked in one session."
     consequence: "Nothing breaks if the session has ended."
