@@ -87,7 +87,7 @@ nothing in the code or the rules may assume one person's folders.
 | Old tool | `disk-cleanup` stays; this is a separate app |
 | Free-space target | 100 GB on the author's own Mac; the product's default is in §20 |
 | Scan time | No limit set |
-| Look | Visual and friendly |
+| Look | The familiar Mac cleaner look: a dark violet window, one ring and one large button per screen (§7.0). Chosen over six other drawn directions |
 | Document | All requirements, design and architecture in this one file |
 | Features | The must / nice / skip list of §24 |
 
@@ -156,9 +156,45 @@ the same loop has to drive a local model and Claude Code as well.
 
 ## 7. What the user sees
 
-The look is visual and friendly: large readable rows, colour that means safety class (and
-nothing else), light and dark themes. Layout details are the builder's; the content and
-behaviour below are fixed.
+The look is fixed in §7.0; the content and behaviour in §7.1 to §7.7. Finer layout is the
+builder's.
+
+### 7.0 Look
+
+Reference sketch: `docs/design/reference.html` (three screens, example figures). It fixes the
+arrangement, palette, density and tone; the text sketches below fix the content. The bar for
+polish is CleanMyMac and DaisyDisk; icons, artwork and layouts are our own, never copied.
+
+**The first moment to serve** is the emergency: a build has just failed because the disk is
+full. The person sees how much is free, presses one button and reviews a plan. Understanding
+and routine checks come second.
+
+**Shell.** A dark violet window with a sidebar: Overview, What can go, Plan, History,
+Settings. Each has an icon on a small coloured tile. Content sits on rounded translucent cards.
+
+| Screen | What leads | Beside it |
+|---|---|---|
+| Overview | The ring with the space in use, the three tier totals, "Free N GB" | The ten biggest categories as cards: name, one line, size, and how much of it can go. Top ten, Tree, Map and What grew switch above them |
+| What can go | The list of items, with filters by tier and "Identified by AI", and search | The item card (§7.3) for the selected row |
+| Plan | The ring with the selected amount against the goal, "Remove N GB", "Dry run" | The rows by tier, each with a switch |
+
+**Colour.** Green, amber and blue mean safe (T0), likely fine (T1) and your call (T2), and
+nothing else, everywhere including the tree and the map. The word always stands beside the
+colour. Category icons, buttons, switches and selection use violet, pink and grey only. An
+item's class (§13.1) is shown as a word, not a colour. Red is kept for a removal that failed.
+
+**Tone.** Facts, no alarm: "38 GB free of 500 GB", never "Your disk is almost full" or "at
+risk". No scores, mascots or celebration. No cut-off explanations: text wraps.
+
+**Themes.** Dark ships first; the light theme comes in stage 5.
+
+**Access.** Body text at 4.5:1 contrast or better on its card; everything reachable by
+keyboard with a visible focus ring; the ring's figures are also written as text; motion is
+short and respects Reduce Motion.
+
+**States to design with each screen**: first run; scanning (progress, with the previous
+results still visible); no AI connected; no Full Disk Access; nothing left to remove; goal not
+reachable; removal in progress; result, with any gap explained (§19); a tool not running.
 
 ### 7.1 First run
 
@@ -195,9 +231,9 @@ behaviour below are fixed.
   evidence; without one it comes from the rule's template.
 - **Tree** ("must"): the "where the space is" view of `disk-cleanup`, clickable. Every folder
   of at least 500 MB, biggest first, shares of the space in use; folders that are items show
-  their item name and class colour. The last rows are the system volumes and "space the app
+  their item name and tier colour. The last rows are the system volumes and "space the app
   cannot read".
-- **Map** ("nice"): a sunburst of the same tree, coloured by class.
+- **Map** ("nice"): a sunburst of the same tree, coloured by tier.
 - **What grew** ("must"): differences against an earlier scan the user picks (default: the
   previous one), by category and by folder of the tree, biggest growth first: "Docker +6 GB, temp folders +4 GB". Needs two scans.
 - **Search and filter** ("nice"): by name, owner, class, age, size.
@@ -804,15 +840,15 @@ build output, the build command. Shown as "about N minutes" or "cannot be recove
 
 ### 13.1 Classes
 
-| Class | Meaning | Colour role |
-|---|---|---|
-| `cache` | The owner recreates it silently | safest |
-| `build` | A command recreates it (install, build) | safe |
-| `download` | It can be fetched again from a known place | safe |
-| `state` | Data or settings of an app or tool; losing it changes what the tool does | caution |
-| `personal` | The user's own unique files | most caution |
-| `system` | Owned by macOS; only the system's own mechanism may remove it | neutral |
-| `unknown` | Not identified | neutral |
+| Class | Meaning |
+|---|---|
+| `cache` | The owner recreates it silently |
+| `build` | A command recreates it (install, build) |
+| `download` | It can be fetched again from a known place |
+| `state` | Data or settings of an app or tool; losing it changes what the tool does |
+| `personal` | The user's own unique files |
+| `system` | Owned by macOS; only the system's own mechanism may remove it |
+| `unknown` | Not identified |
 
 ### 13.2 Tiers
 
@@ -1408,7 +1444,7 @@ them. Stage 2 adds owners, last use for everything, and the probes.
 
 **The builder's choice**: state management and navigation in Flutter; the SQLite package;
 plugins against hand-written Swift for each bridge method; the updater library; visual
-design within §7; the wording of the AI system prompt within §14.6; file names inside the
+design details within §7.0; the wording of the AI system prompt within §14.6; file names inside the
 layout of §8.2; how worker isolates are pooled.
 
 **To verify against the real system when the part is built** (the design depends on the
@@ -1448,7 +1484,7 @@ Each stage ends with something usable; each is its own plan.
    cache, top-ten summary, Ask; then Claude Code and the local model; web lookup.
 4. **Working by itself.** Menu bar, login item, samples, warnings, quick probe,
    notifications, user rules.
-5. **Product.** First run, privileged helper and admin operations,
+5. **Product.** First run, light theme, privileged helper and admin operations,
    signing, notarisation, updates, then the "nice" features in the order the author picks.
 
 ## 27. Open questions for the author
@@ -1472,7 +1508,7 @@ What each existing tool taught this design:
   exact, name matches are guesses and must be shown as such. Here: §12.1 and orphans always
   T2.
 - **DaisyDisk, GrandPerspective**: a map shows what is big, not what is safe. Here: the map
-  is coloured by class.
+  is coloured by tier.
 - **DevCleaner, Mole and similar developer cleaners**: per-tool catalogues, dry runs.
 - **The 2026 AI cleaners** (PoofMac, Levo, DiskSpace AI and others): the model explains,
   the person approves, and the protections are in code where the model cannot change them.

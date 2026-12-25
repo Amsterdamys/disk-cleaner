@@ -1,3 +1,5 @@
 # The feature survey page carries figures from one person's Mac: kept local
 docs/survey/
 .DS_Store
+# Working files of design rounds
+.impeccable/

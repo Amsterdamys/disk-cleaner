@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Disk Cleaner: reference sketch</title>
+<style>
+:root{--bg1:#1A1538;--bg2:#2B1F63;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--t:#fff;--m:#B6AEDD;--v:#8B6CFF;--c:#22D3EE;--p:#F472B6;--g:#34D399;--a:#FBBF24}
+*{box-sizing:border-box}body{margin:0;width:1440px;height:2820px;overflow:hidden;background:#0D0A1F;font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;color:var(--t);font-variant-numeric:tabular-nums}
+.cap{height:30px;line-height:30px;padding-left:26px;font-size:13px;color:#9A93C4}
+.win{width:1400px;height:900px;margin:0 20px;border-radius:14px;overflow:hidden;display:grid;grid-template:44px 1fr/220px 1fr;background:linear-gradient(135deg,var(--bg1),var(--bg2) 70%,#3A2580);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.bar{grid-column:1/3;display:flex;align-items:center;gap:8px;padding:0 16px;font-size:13px;font-weight:600;color:var(--m)}
+.bar i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.22)}.bar span{margin:0 auto;transform:translateX(-30px)}
+nav{padding:10px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line)}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:var(--m);font-weight:500}nav a.on{background:rgba(139,108,255,.28);color:#fff}
+.ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none}.ic svg{width:15px;height:15px;stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.v{background:linear-gradient(135deg,#8B6CFF,#6D4BE8)}.c{background:linear-gradient(135deg,#B79CFF,#8A63E8)}.p{background:linear-gradient(135deg,#F472B6,#DB2777)}.g{background:linear-gradient(135deg,#E07BF2,#A32BC4)}.a{background:linear-gradient(135deg,#8F86C2,#5E5594)}.n{background:rgba(255,255,255,.16)}
+main{padding:22px 32px 28px;display:flex;flex-direction:column;gap:16px;min-height:0}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}h1+p{margin:2px 0 0;color:var(--m)}
+ul{list-style:none;margin:0;padding:0}
+.home{display:grid;grid-template-columns:400px 1fr;gap:28px;flex:1;min-height:0}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+.ring{width:250px;height:250px;border-radius:50%;background:conic-gradient(#8B6CFF 0 80.8%,#34D399 80.8% 85.7%,#FBBF24 85.7% 88.6%,#60A5FA 88.6% 92.4%,rgba(255,255,255,.1) 92.4%);display:grid;place-items:center;box-shadow:0 0 50px rgba(139,108,255,.45)}
+.ring div{width:190px;height:190px;border-radius:50%;background:#221A52;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:44px;font-weight:700;line-height:1}.ring span{color:var(--m)}
+.big{font-size:18px;font-weight:700;padding:14px 44px;border-radius:30px;background:linear-gradient(135deg,#7A55F5,#B044D8);color:#fff;box-shadow:0 8px 24px rgba(120,70,230,.45);white-space:nowrap}
+.hero small{color:var(--m);font-size:13px;text-align:center}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;grid-auto-rows:1fr}.cards u{text-decoration:none;display:block;margin-top:5px;color:#fff;font-size:13px;font-weight:600}.key{display:grid;gap:6px;width:230px;font-size:14px}.key div{display:flex;align-items:center}.key b{margin-left:auto}
+.cards li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;display:grid;grid-template-columns:44px 1fr auto;gap:0 14px;align-content:center;align-items:center}
+.cards .ic{width:44px;height:44px;border-radius:12px;grid-row:1/3}.cards .ic svg{width:20px;height:20px}
+.cards b{font-size:16px}.cards em{font-style:normal;font-size:19px;font-weight:700;grid-row:1/3;grid-column:3}.cards span{color:var(--m);font-size:14px;line-height:1.35}
+.tools{display:flex;align-items:center;gap:8px}.tools input{margin-left:auto;width:250px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--m);font:14px -apple-system,sans-serif}
+.pill{padding:6px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);color:var(--m);font-size:13px;font-weight:600}.pill.on{background:#8B6CFF;border-color:#8B6CFF;color:#fff}
+.split{display:grid;grid-template-columns:480px 1fr;gap:22px;flex:1;min-height:0}
+.list li{display:grid;grid-template-columns:38px 1fr auto;gap:0 12px;align-items:center;padding:11px 12px;border-radius:14px;border:1px solid transparent}
+.list li.on{background:var(--card);border-color:rgba(139,108,255,.7)}.list .ic{width:38px;height:38px;border-radius:11px;grid-row:1/3}.list .ic svg{width:20px;height:20px}
+.list b{font-size:15px}.list span{color:var(--m);font-size:13px}.list em{font-style:normal;font-weight:700;font-size:17px;grid-row:1/3;grid-column:3}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.det{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.det header{display:flex;align-items:center;gap:14px}.det header .ic{width:52px;height:52px;border-radius:15px}.det header .ic svg{width:28px;height:28px}
+.det header b{font-size:22px;display:block}.det header span{color:var(--m);font-size:13px}.det header em{white-space:nowrap;margin-left:auto;font-style:normal;font-size:34px;font-weight:700}
+.det dl{margin:0;display:grid;gap:10px}.det dl div{background:rgba(255,255,255,.05);border-radius:12px;padding:11px 14px}.det dt{color:var(--m);font-size:12px;font-weight:600}.det dd{margin:2px 0 0;font-size:15px}
+.det ol{margin:0;padding-left:18px;color:var(--m);font-size:13px}.det h3{margin:0;font-size:13px;color:#C9B8FF}
+.row{display:flex;gap:10px;margin-top:auto}.b{padding:11px 20px;border-radius:24px;font-weight:700;background:linear-gradient(135deg,#7A55F5,#B044D8);white-space:nowrap}.b.q{background:var(--card);border:1px solid var(--line)}
+.sum{display:grid;grid-template-columns:330px 1fr;gap:26px;flex:1;min-height:0}
+.sum .ring{width:200px;height:200px;background:conic-gradient(#34D399 0 58.3%,#FBBF24 58.3% 93.1%,rgba(255,255,255,.12) 93.1%)}.sum .ring div{width:150px;height:150px}.sum .ring b{font-size:34px}
+.grp{display:flex;align-items:center;gap:8px;color:var(--m);font-size:13px;font-weight:600;margin:10px 0 4px}.grp b{margin-left:auto;color:#fff}
+.pl li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:9px 14px;margin-bottom:5px}
+.pl b{font-size:15px}.pl span{color:var(--m);font-size:13px}.pl em{margin-left:auto;font-style:normal;color:var(--m);font-size:13px}.pl strong{width:74px;text-align:right}
+.sw{width:36px;height:21px;border-radius:12px;background:#8B6CFF;position:relative;flex:none}.sw::after{content:"";position:absolute;top:2px;left:17px;width:17px;height:17px;border-radius:50%;background:#fff}
+.sw.off{background:rgba(255,255,255,.2)}.sw.off::after{left:2px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol><symbol id="list" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol>
+<symbol id="boxes" viewBox="0 0 24 24"><path d="M3 13h5v5H3zM9.500 13h5v5h-5zM16 13h5v5h-5zM9.500 6.500h5v5h-5z"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/></symbol><symbol id="pack" viewBox="0 0 24 24"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></symbol><symbol id="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></symbol><symbol id="swap" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 5v14M16 5v14"/></symbol><symbol id="what" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .600-1.500 1.200-1.500 2.400M12 18v.500"/></symbol>
+</defs></svg>
+
+<div class="cap">1 · What fills the disk</div>
+<section class="win"><div class="bar"><i></i><i></i><i></i><span>Disk Cleaner</span></div>
+<nav><a class="on"><span class="ic v"><svg><use href="#home"/></svg></span>Overview</a><a><span class="ic c"><svg><use href="#list"/></svg></span>What can go</a><a><span class="ic g"><svg><use href="#check"/></svg></span>Plan</a><a><span class="ic a"><svg><use href="#clock"/></svg></span>History</a><a><span class="ic n"><svg><use href="#gear"/></svg></span>Settings</a></nav>
+<main><div><h1>38 GB free of 500 GB</h1><p>Your target is 80 GB · last scan 2 minutes ago</p></div>
+<div class="home">
+ <div class="hero"><div class="ring"><div><b>462</b><span>GB used of 500</span></div></div><div class="key"><div><i class="dot" style="background:#34D399"></i>Safe to remove<b>24.5 GB</b></div><div><i class="dot" style="background:#FBBF24"></i>Likely fine<b>14.6 GB</b></div><div><i class="dot" style="background:#60A5FA"></i>Your call<b>19 GB</b></div></div><a class="big">Free 42 GB</a><small>Prepares a plan. Nothing is removed until you approve it.</small></div>
+ <ul class="cards"><li><span class="ic v"><svg><use href="#boxes"/></svg></span><b>Docker</b><em>64 GB</em><span>Unused images and build cache<u><span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#34D399"></i>20 GB safe</span></u></span></li><li><span class="ic c"><svg><use href="#phone"/></svg></span><b>Android emulators</b><em>37 GB</em><span>4 devices, one not started for 120 days<u><span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#FBBF24"></i>4.2 GB likely fine</span> <span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#60A5FA"></i>11 GB your call</span></u></span></li><li><span class="ic p"><svg><use href="#pack"/></svg></span><b>Project dependencies</b><em>29 GB</em><span>40 projects, 26 of them idle<u><span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#34D399"></i>3 GB safe</span></u></span></li><li><span class="ic g"><svg><use href="#phone"/></svg></span><b>iOS simulators</b><em>24 GB</em><span>All used this month</span></li><li><span class="ic a"><svg><use href="#spark"/></svg></span><b>AI coding tools</b><em>19 GB</em><span>Sessions from this month</span></li><li><span class="ic v"><svg><use href="#grid"/></svg></span><b>Apps</b><em>18 GB</em><span>3 not opened for 6 months<u><span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#FBBF24"></i>4.3 GB likely fine</span></u></span></li><li><span class="ic c"><svg><use href="#down"/></svg></span><b>Downloads</b><em>15 GB</em><span>6 large video files<u><span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#60A5FA"></i>8 GB your call</span></u></span></li><li><span class="ic p"><svg><use href="#swap"/></svg></span><b>macOS swap</b><em>12 GB</em><span>A restart gives it back</span></li><li><span class="ic g"><svg><use href="#pack"/></svg></span><b>Homebrew</b><em>11 GB</em><span>Old downloads and versions<u><span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#34D399"></i>1.5 GB safe</span></u></span></li><li><span class="ic a"><svg><use href="#film"/></svg></span><b>Video frames</b><em>9 GB</em><span>One folder, just identified by AI<u><span style="white-space:nowrap;color:#fff;display:inline-block"><i class="dot" style="background:#FBBF24"></i>6.1 GB likely fine</span></u></span></li></ul>
+</div></main></section>
+
+<div class="cap">2 · The result of an analysis</div>
+<section class="win"><div class="bar"><i></i><i></i><i></i><span>Disk Cleaner</span></div>
+<nav><a><span class="ic v"><svg><use href="#home"/></svg></span>Overview</a><a class="on"><span class="ic c"><svg><use href="#list"/></svg></span>What can go</a><a><span class="ic g"><svg><use href="#check"/></svg></span>Plan</a><a><span class="ic a"><svg><use href="#clock"/></svg></span>History</a><a><span class="ic n"><svg><use href="#gear"/></svg></span>Settings</a></nav>
+<main><div><h1>What can go</h1><p>8 things, 58.1 GB · 1 identified by AI</p></div>
+<div class="tools"><span class="pill on">All</span><span class="pill">Safe</span><span class="pill">Likely fine</span><span class="pill">Your call</span><span class="pill">Identified by AI</span><input value="Search by name or owner"></div>
+<div class="split">
+ <ul class="list">
+  <li><span class="ic v"><svg><use href="#boxes"/></svg></span><b>Docker: unused images and build cache</b><em>20.0 GB</em><span><i class="dot" style="background:#34D399"></i>Safe · rebuilds itself</span></li>
+  <li><span class="ic p"><svg><use href="#pack"/></svg></span><b>26 idle projects: dependencies</b><em>3.0 GB</em><span><i class="dot" style="background:#34D399"></i>Safe · one command rebuilds</span></li>
+  <li class="on"><span class="ic a"><svg><use href="#film"/></svg></span><b>Extracted video frames</b><em>6.1 GB</em><span><i class="dot" style="background:#FBBF24"></i>Likely fine · identified by AI</span></li>
+  <li><span class="ic p"><svg><use href="#pack"/></svg></span><b>Homebrew: old downloads</b><em>1.5 GB</em><span><i class="dot" style="background:#34D399"></i>Safe · downloads again if needed</span></li>
+  <li><span class="ic c"><svg><use href="#phone"/></svg></span><b>Emulator “tablet”</b><em>4.2 GB</em><span><i class="dot" style="background:#FBBF24"></i>Likely fine · not started for 120 days</span></li>
+  <li><span class="ic v"><svg><use href="#grid"/></svg></span><b>3 apps not opened for 6 months</b><em>4.3 GB</em><span><i class="dot" style="background:#FBBF24"></i>Likely fine · can be downloaded again</span></li>
+  <li><span class="ic c"><svg><use href="#phone"/></svg></span><b>Emulator “phone”</b><em>11.0 GB</em><span><i class="dot" style="background:#60A5FA"></i>Your call · started 2 days ago</span></li>
+  <li><span class="ic c"><svg><use href="#down"/></svg></span><b>Downloads: 6 video files</b><em>8.0 GB</em><span><i class="dot" style="background:#60A5FA"></i>Your call · downloaded by Safari</span></li>
+ </ul>
+ <article class="det">
+  <header><span class="ic a"><svg><use href="#film"/></svg></span><div><b>Extracted video frames</b><span>Project media-lab · build output · not in use · last changed 5 weeks ago</span></div><em>6.1 GB</em></header>
+  <dl><div><dt>What it is</dt><dd>41,212 pictures that a script in this project cut out of two videos.</dd></div>
+   <div><dt>If you remove it</dt><dd>Nothing breaks. The script makes them again the next time it runs.</dd></div>
+   <div><dt>To get it back</dt><dd>Restore it from the Trash, or run extract_frames.py again: about 6 minutes.</dd></div></dl>
+  <h3>Identified by AI · confidence high · 4 facts</h3>
+  <ol><li>41,212 files named frame_000001.jpg onward (folder listing)</li><li>extract_frames.py writes into this folder (line 18 of the script)</li><li>The folder is ignored by git (git)</li><li>No running program has it open (checked just now)</li></ol>
+  <div class="row"><a class="b">Add to plan: 6.1 GB to Trash</a><a class="b q">Keep…</a><a class="b q" style="margin-left:auto">Ask about this</a></div>
+ </article>
+</div></main></section>
+
+<div class="cap">3 · The review before anything is removed</div>
+<section class="win"><div class="bar"><i></i><i></i><i></i><span>Disk Cleaner</span></div>
+<nav><a><span class="ic v"><svg><use href="#home"/></svg></span>Overview</a><a><span class="ic c"><svg><use href="#list"/></svg></span>What can go</a><a class="on"><span class="ic g"><svg><use href="#check"/></svg></span>Plan</a><a><span class="ic a"><svg><use href="#clock"/></svg></span>History</a><a><span class="ic n"><svg><use href="#gear"/></svg></span>Settings</a></nav>
+<main><div><h1>Plan: free 42 GB</h1><p>39.1 GB selected · 24.5 GB at once, 14.6 GB when the Trash is emptied</p></div>
+<div class="sum">
+ <div class="hero"><div class="ring"><div><b>39.1</b><span>GB selected</span></div></div><span style="color:var(--m);text-align:center">38 GB free now → 77.1 GB after<br>2.9 GB short of the goal</span><a class="big">Remove 39.1 GB</a><a class="b q">Dry run</a></div>
+ <div>
+  <div class="grp"><i class="dot" style="background:#34D399"></i>Safe · rebuilds or downloads itself<b>24.5 GB</b></div><ul class="pl">
+   <li><i class="sw"></i><b>Docker: unused images and build cache</b><em>deleted</em><strong>20.0 GB</strong></li>
+   <li><i class="sw"></i><b>Homebrew: old downloads</b><em>deleted</em><strong>1.5 GB</strong></li>
+   <li><i class="sw"></i><b>26 idle projects: dependencies</b><span>open to see each</span><em>deleted</em><strong>3.0 GB</strong></li></ul>
+  <div class="grp"><i class="dot" style="background:#FBBF24"></i>Likely fine · not used for a long time<b>14.6 GB</b></div><ul class="pl">
+   <li><i class="sw"></i><b>Extracted video frames</b><span>identified by AI</span><em>to Trash</em><strong>6.1 GB</strong></li>
+   <li><i class="sw"></i><b>Emulator “tablet”</b><span>not started for 120 days</span><em>to Trash</em><strong>4.2 GB</strong></li>
+   <li><i class="sw"></i><b>3 apps not opened for 6 months</b><em>to Trash</em><strong>4.3 GB</strong></li></ul>
+  <div class="grp"><i class="dot" style="background:#60A5FA"></i>Your call · only you can judge these<b>0 of 19.0 GB</b></div><ul class="pl">
+   <li><i class="sw off"></i><b>Emulator “phone”</b><span>started 2 days ago</span><em>to Trash</em><strong>11.0 GB</strong></li>
+   <li><i class="sw off"></i><b>Downloads: 6 video files</b><em>to Trash</em><strong>8.0 GB</strong></li></ul>
+  <p style="color:var(--m);margin:12px 0 0">Short by 2.9 GB. Turn on rows under “Your call”, or lower the goal. Things in the Trash can be restored until it is emptied.</p>
+ </div>
+</div></main></section>
+</body></html>
