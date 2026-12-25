@@ -82,6 +82,7 @@ Future<List<Claim>> projectClaims(RecogniserInput input, Claims claims, List<Ite
         ).then((ignored) => p.found.removeWhere((path, _) => !ignored.contains(path))),
   ]);
   for (final p in projects) {
+    claims.projects.add(p.node);
     out.add(
       Claim(PathMatch.folder(p.node, p.path, const {}), 0, (bytes) {
         items.add(_source(input, p, bytes));

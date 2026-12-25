@@ -7,6 +7,9 @@ class Claims {
   final _files = Set<BigFile>.identity();
   final paths = <String>{};
 
+  /// The folders of projects.
+  final projects = Set<DirNode>.identity();
+
   /// Run once every claim has been made: for items with several parts.
   final atEnd = <void Function()>[];
 

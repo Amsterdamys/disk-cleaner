@@ -9,6 +9,7 @@ import '../kb/paths.dart';
 import '../kb/rule.dart';
 import '../platform/process_runner.dart';
 import '../scan/tree.dart';
+import 'candidates.dart';
 import 'claims.dart';
 import 'item.dart';
 import 'projects.dart';
@@ -83,6 +84,7 @@ Future<List<Item>> recognise(RecogniserInput input) async {
     finish();
   }
   items.addAll(trashItems(input, claims));
+  items.addAll(findCandidates(input, claims));
   items.sort((a, b) => b.bytes.compareTo(a.bytes));
   return items;
 }
