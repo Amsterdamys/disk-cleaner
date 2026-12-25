@@ -75,18 +75,46 @@ class TreeRow {
 }
 
 class Analysis {
-  const Analysis({
+  /// Works out the categories.
+  Analysis.of({
     required this.finished,
     required this.volume,
     required this.items,
-    required this.categories,
     required this.tree,
     required this.unreadBytes,
     required this.unreadable,
     this.historyProblem,
-  });
+    DateTime? at,
+  }) : at = at ?? finished,
+       categories = _categories(items, at ?? finished);
+
+  /// The same scan with other verdicts.
+  Analysis withItems(List<JudgedItem> items) {
+    final tiers = {for (final j in items) j.item.id: j.verdict.tier};
+    TreeRow row(TreeRow r) => TreeRow(
+      r.path,
+      r.name,
+      r.bytes,
+      [for (final c in r.children) row(c)],
+      itemId: r.itemId,
+      tier: tiers[r.itemId],
+    );
+    return Analysis.of(
+      finished: finished,
+      volume: volume,
+      items: items,
+      tree: [for (final r in tree) row(r)],
+      unreadBytes: unreadBytes,
+      unreadable: unreadable,
+      historyProblem: historyProblem,
+      at: at,
+    );
+  }
 
   final DateTime finished;
+
+  /// The moment that ages are counted from.
+  final DateTime at;
   final VolumeFacts volume;
 
   /// Biggest first.
@@ -162,15 +190,15 @@ Future<Analysis> analyseHere(
 
   final counted = scan.roots.fold(0, (s, r) => s + r.bytes);
   final unread = input.volume.used - counted;
-  return Analysis(
+  return Analysis.of(
     finished: scan.finished,
     volume: input.volume,
     items: items,
-    categories: _categories(items, input.now),
     tree: _tree(scan, items),
     unreadBytes: unread < 0 ? 0 : unread,
     unreadable: scan.unreadable,
     historyProblem: historyProblem,
+    at: input.now,
   );
 }
 

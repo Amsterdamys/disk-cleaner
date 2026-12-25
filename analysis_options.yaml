@@ -6,3 +6,7 @@ formatter:
 linter:
   rules:
     curly_braces_in_flow_control_structures: false
+analyzer:
+  exclude:
+    - build/**
+    - macos/**
