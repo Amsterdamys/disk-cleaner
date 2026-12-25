@@ -1453,13 +1453,15 @@ behaviour, not on these details):
 1. Disk reading speed and correctness: `getattrlistbulk` through FFI on a home folder of
    several million files, against `du`. If FFI in isolates is too slow or unreliable, the
    reader moves into the Swift bridge behind the same interface.
-   *First measurement, 2026-12-25: with 8 isolates it read a few million files about five times
-   faster than `du`; on a small tree the totals matched. Sparse files and hard links are still
-   to be tested.*
+   *Verified in stage 1: with 8 isolates it read a few million files about five times faster
+   than `du`. The sizes of three large tool folders were equal to those of `du`. Sparse files
+   and hard links are covered by tests. A whole scan with evidence takes about a minute.*
 2. Every path marked ✱ in §11.2, on a real installation of that tool.
 3. That the system's trash call returns the new location and that Finder's Put Back works
    for items trashed this way; if not, History's own Restore is the only way back and the
    card says so.
+   *Stage 1: the call returns the new location, and Restore from History works. Finder's Put
+   Back has not been tried, so the app names only its own Restore.*
 4. Claude Code's non-interactive flags (JSON output, schema, disallowing tools, continuing a
    session) on the installed version.
 5. Which admin operations of §16.5 really need root.

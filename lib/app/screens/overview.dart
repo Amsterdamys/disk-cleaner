@@ -113,7 +113,8 @@ class _AccessRow extends StatelessWidget {
           const Expanded(
             child: Text(
               'Some folders are closed to this app, such as the Trash and the data of other apps. '
-              'With Full Disk Access it can read and explain them too.',
+              'With Full Disk Access it can explain them too, and macOS does not ask you '
+              'about one folder after another.',
             ),
           ),
           QuietButton('Open System Settings', onPressed: model.platform.openFullDiskAccessSettings),

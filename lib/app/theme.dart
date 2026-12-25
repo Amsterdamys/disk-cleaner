@@ -55,6 +55,7 @@ ThemeData appTheme() {
     fontFamily: fontFamily,
     fontSize: 15,
     height: 1.4,
+    letterSpacing: 0, // Material spreads the letters; the system font does not need it
     color: textColor,
     fontFeatures: [FontFeature.tabularFigures()],
   );

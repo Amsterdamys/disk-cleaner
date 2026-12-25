@@ -143,7 +143,7 @@ class _ReviewState extends State<_Review> {
             spacing: 18,
             children: [
               Ring(
-                size: (box.maxHeight - 300).clamp(130, 210),
+                size: (box.maxHeight - 360).clamp(130, 210),
                 figure: figure.first,
                 caption: '${figure.last} selected',
                 label:
@@ -158,6 +158,13 @@ class _ReviewState extends State<_Review> {
                 Text(
                   '${formatBytes(free)} free now, ${formatBytes(free + selected)} after',
                   style: mutedStyle,
+                  textAlign: TextAlign.center,
+                ),
+              if (plan.shortBy > 0)
+                Text(
+                  'Short by ${formatBytes(plan.shortBy)}. Turn on rows under “Your call”, '
+                  'or set a lower target in Settings.',
+                  style: smallStyle,
                   textAlign: TextAlign.center,
                 ),
               MainButton(
@@ -228,15 +235,6 @@ class _ReviewState extends State<_Review> {
     children: [
       for (final (tier, why) in _tiers) ..._tier(tier, why),
       const SizedBox(height: 14),
-      if (plan.shortBy > 0)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            'Short by ${formatBytes(plan.shortBy)}. Turn on rows under “Your call”, '
-            'or set a lower target in Settings.',
-            style: mutedStyle,
-          ),
-        ),
       if (plan.rows.any((r) => r.undoable))
         MergeSemantics(
           child: Row(

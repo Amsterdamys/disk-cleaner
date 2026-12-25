@@ -87,6 +87,11 @@ void main() {
   testWidgets('short of the goal is said with what to do', (tester) async {
     await planned(tester);
     expect(find.textContaining('Short by 2.9 GB'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.textContaining('Short by')).dy,
+      lessThan(tester.getTopLeft(find.text('Remove 39.1 GB')).dy),
+      reason: 'seen before the button, not under a long list',
+    );
     expect(find.textContaining('Your call'), findsWidgets);
   });
 

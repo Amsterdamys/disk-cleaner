@@ -28,5 +28,13 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To show how much space your Desktop takes. Nothing is removed without your approval.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>To show how much space your Documents take. Nothing is removed without your approval.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>To show how much space your Downloads take. Nothing is removed without your approval.</string>
+	<key>NSAppDataUsageDescription</key>
+	<string>To show how much space the data of your apps takes. Nothing is removed without your approval.</string>
 </dict>
 </plist>
