@@ -586,8 +586,8 @@ layout and must be checked against a real installation when the rule is written 
 | `ide.vscode.cache` | N | `~/Library/Application Support/Code/{Cache,CachedData,CachedExtensionVSIXs,logs}` | cache | delete_contents | T0 |
 | `ide.vscode.workspaces` | N | `…/Code/User/workspaceStorage/{id}` whose folder no longer exists | state | trash | T1 |
 | `ai.claude.scratch` | M | `/private/tmp/claude-{uid}/**` session folders ✱ | cache | delete | T0 if no running process has a file open under it and nothing in it changed for 24 h; else not offered |
-| `ai.claude.sessions` | M | `~/.claude*/projects/{project}/*.jsonl` ✱ | state | trash | T2; T1 if older than 90 d |
-| `ai.codex` | M | `~/.codex/sessions` ✱ and its history databases | state | trash | T2; T1 for sessions older than 90 d |
+| `ai.claude.sessions` | M | the entries of `~/.claude*/projects/{project}`, keep `memory` (saved notes, not transcripts) | state | trash | T2; T1 if unused 90 d |
+| `ai.codex` | M | `~/.codex/sessions/{year}/{month}`; its history databases are explain-only | state | trash | T2; T1 for sessions older than 90 d |
 | `ai.cursor`, others | M | their caches under `~/Library/Application Support/{app}` ✱ | cache / state | per folder | caches T0, the rest T2 |
 | `vm.claude` | N | `~/Library/Application Support/Claude/vm_bundles/{name}` ✱ | download | delete | T2 (re-downloaded when the feature is next used) |
 | `vm.utm`, `vm.parallels`, `vm.vbox` | N | `…/com.utmapp.UTM/Data/Documents/*.utm`, `~/Parallels/*.pvm`, `~/VirtualBox VMs/*` | state | trash | T2 |
@@ -1123,7 +1123,7 @@ Docker, simulators. Through the privileged helper only: `/Library/Caches`, `/Lib
    modification time). A changed folder is re-sized, and if it grew by more than 10% the
    action is skipped with "changed since the plan".
 5. Nothing has it open (§12.2, checked again now).
-6. For a `state`, `personal` or `unknown` item that is or contains a git repository: every
+6. For a `state`, `personal` or `unknown` item, or a temp or scratch folder of any class, that is or contains a git repository: every
    such repository is clean (§12.4), checked now. A folder that holds unpushed work is never
    removed, whatever it was recognised as.
 
@@ -1453,6 +1453,9 @@ behaviour, not on these details):
 1. Disk reading speed and correctness: `getattrlistbulk` through FFI on a home folder of
    several million files, against `du`. If FFI in isolates is too slow or unreliable, the
    reader moves into the Swift bridge behind the same interface.
+   *First measurement, 2026-12-25: with 8 isolates it read a few million files about five times
+   faster than `du`; on a small tree the totals matched. Sparse files and hard links are still
+   to be tested.*
 2. Every path marked ✱ in §11.2, on a real installation of that tool.
 3. That the system's trash call returns the new location and that Finder's Put Back works
    for items trashed this way; if not, History's own Restore is the only way back and the
@@ -1477,6 +1480,9 @@ Each stage ends with something usable; each is its own plan.
    app caches and logs, the held check, the git check, the Full Disk Access check, verdict, plan with "Free me N GB", executor (delete, delete contents,
    trash), verification, history. Screens: overview (top ten from templates, tree), item
    card, plan, history, minimal settings.
+   Things whose probe comes in stage 2 (Docker, simulators, Homebrew, apps, virtual machines,
+   the Android SDK, local models) get explain-only rules here, so that none of them can appear
+   as an unrecognised large file. "Keep" is the never-touch list until stage 2 brings scopes.
 2. **Evidence and probes.** Owner and last use for everything; Docker, simulators,
    Homebrew, applications, orphans, downloads, snapshots and system volumes (explain);
    decisions; "What grew".
