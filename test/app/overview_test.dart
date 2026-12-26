@@ -128,11 +128,118 @@ void main() {
     await tester.pump();
     expect(find.text('Simulated iPhones', skipOffstage: false), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('group-t0-Docker')));
+    expect(h.model.screen, Screen.overview);
+  });
+
+  /// One category with ten things.
+  final many = [
+    for (var i = 0; i < 10; i++)
+      judged(item('phone $i', size: 20.0 - i, category: 'Android emulators and SDK'), Tier.t2),
+  ];
+  final phones = find.byKey(const ValueKey('group-t2-Android emulators and SDK'));
+
+  testWidgets('a category opens in place and closes again', (tester) async {
+    final h = await scanned(tester, items: many);
+    expect(find.text('phone 0'), findsNothing);
+    await tester.tap(phones);
+    await tester.pump();
+    expect(h.model.screen, Screen.overview);
+    expect(find.text('phone 0'), findsOneWidget);
+    expect(find.text('phone 9'), findsNothing, reason: 'the biggest ones only');
+    expect(find.textContaining('Real phones are not touched'), findsOneWidget);
+    await tester.tap(phones);
+    await tester.pump();
+    expect(find.text('phone 0'), findsNothing);
+  });
+
+  testWidgets('things are put in the plan without leaving', (tester) async {
+    final h = await scanned(tester, items: many);
+    await tester.tap(phones);
+    await tester.pump();
+    final box = find.byKey(const ValueKey('pick-test:phone 0'));
+    await tester.tap(box);
+    await tester.pump();
+    expect(h.model.plan!.selected.map((r) => r.item.item.title), ['phone 0']);
+    await tester.tap(box);
+    await tester.pump();
+    expect(h.model.plan!.selected, isEmpty);
+
+    final all = find.text('Add all 10 to the plan · 155.0 GB');
+    await tester.ensureVisible(all);
+    await tester.tap(all);
+    await tester.pump();
+    expect(h.model.plan!.selected, hasLength(10));
+    expect([h.model.screen, h.runs.length], [Screen.overview, 0]);
+  });
+
+  testWidgets('from the details one button leads back to the same place', (tester) async {
+    final h = await scanned(tester, items: many);
+    await tester.tap(phones);
+    await tester.pump();
+    await tester.tap(find.text('phone 1'));
+    await tester.pumpAndSettle();
     expect(
-      [h.model.screen, h.model.tierFilter, h.model.categoryFilter],
-      [Screen.whatCanGo, Tier.t0, 'Docker'],
+      [h.model.screen, h.model.selectedId, h.model.categoryFilter],
+      [Screen.whatCanGo, 'test:phone 1', 'Android emulators and SDK'],
     );
+    await tester.tap(find.text('Back to Overview'));
+    await tester.pumpAndSettle();
+    expect(h.model.screen, Screen.overview);
+    expect(find.text('phone 1'), findsOneWidget, reason: 'still open');
+
+    await tester.tap(find.byKey(const ValueKey('nav-whatCanGo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Back to Overview'), findsNothing, reason: 'came from the sidebar');
+  });
+
+  testWidgets('Biggest and its place are kept too', (tester) async {
+    await scanned(tester);
+    await tester.tap(find.text('Biggest'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('category-Docker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Back to Overview'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('category-Docker')), findsOneWidget);
+  });
+
+  final uneven = [
+    judged(item('packages', size: 16), Tier.t0),
+    judged(item('app cache', size: .23, category: 'App caches and logs'), Tier.t0),
+    judged(item('build', size: .0045, category: 'Docker'), Tier.t0),
+    judged(item('copy', size: .0089, category: 'Git worktrees'), Tier.t1),
+    judged(item('phone', size: 94, category: 'Android emulators and SDK'), Tier.t2),
+  ];
+
+  testWidgets('big groups come first; a tiny one is a closed line below them', (tester) async {
+    await scanned(tester, items: uneven);
+    double top(Tier t) => tester.getTopLeft(find.byKey(ValueKey('total-${t.name}'))).dy;
+    expect(top(Tier.t0), lessThan(top(Tier.t2)), reason: 'both are big: the safe one is first');
+    expect(top(Tier.t2), lessThan(top(Tier.t1)));
+    final copy = find.byKey(const ValueKey('group-t1-Git worktrees'), skipOffstage: false);
+    expect(copy, findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('show-t1')));
+    await tester.tap(find.byKey(const ValueKey('show-t1')));
+    await tester.pump();
+    expect(copy, findsOneWidget);
+  });
+
+  testWidgets('tiny categories are one line that opens', (tester) async {
+    await scanned(tester, items: uneven);
+    final tiny = find.byKey(const ValueKey('group-t0-Docker'));
+    expect(find.byKey(const ValueKey('group-t0-Package manager caches')), findsOneWidget);
+    expect(tiny, findsNothing);
+    final line = find.byKey(const ValueKey('smaller-t0'));
+    expect(find.descendant(of: line, matching: find.text('234.5 MB')), findsOneWidget);
+    await tester.tap(line);
+    await tester.pump();
+    expect(tiny, findsOneWidget);
+  });
+
+  testWidgets('when everything is small, nothing is hidden for it', (tester) async {
+    await scanned(tester, items: uneven.sublist(1, 4));
+    expect(find.byKey(const ValueKey('group-t0-Docker')), findsOneWidget);
+    expect(find.byKey(const ValueKey('group-t1-Git worktrees')), findsOneWidget);
   });
 
   testWidgets('a tier with nothing in it says so', (tester) async {

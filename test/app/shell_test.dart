@@ -82,8 +82,13 @@ void main() {
     await tester.pumpAndSettle();
     await over(find.byType(Switch).first, hand);
     await over(find.text('Dry run'), hand);
+    h.model.go(Screen.overview);
+    h.model.toggleOverview('group:t0:Docker');
+    await tester.pumpAndSettle();
+    await over(find.byType(Checkbox).first, hand);
     h.model.openCategory('Docker');
     await tester.pumpAndSettle();
+    await over(find.text('Back to Overview'), hand);
     await over(find.byTooltip('Show all categories'), hand);
     await over(
       find.textContaining('Evidence').evaluate().isEmpty

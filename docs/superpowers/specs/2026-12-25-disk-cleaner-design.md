@@ -204,8 +204,16 @@ reachable; removal in progress; result, with any gap explained (§19); a tool no
   know the tool behind it (`lib/app/plain.dart`). Names of tools stay in the details.
 - **Overview** opens with "What can go": the four tiers, and in each the categories with their
   size. "Biggest" and "Folders" are the other two views.
+- **Categories open in place** on the Overview: what happens if they go, the eight biggest things
+  with a box each that puts them in the plan, and one button for all of them. Only "Details" and
+  "See all" lead to What can go, which then has "Back to Overview" (also ⌘[). What was open and
+  the scroll position are kept.
 - **What can go** lists tiers, then categories, then things. A category has a card of its own and
   one button that adds all of it to the plan.
+- **Size decides what is in front.** In both lists a tier with less than 500 MB comes after the
+  bigger ones (on the Overview as one closed line), and in a tier the categories under 500 MB are
+  one line, "N smaller things", that opens. When everything is small, nothing is folded. The plan
+  is not folded or reordered: what is about to go is always in view.
 - **An unknown thing** is named after its place: "Data of X", "hf in some-project". Only what no
   place explains is "Not recognised".
 - **A scan starts only when the person asks.** After a removal the result is made smaller, not

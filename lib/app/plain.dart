@@ -77,7 +77,8 @@ String? afterwards(String category, Tier tier) => switch (category) {
     'Your projects and their branches stay. A copy with files that exist only in it goes to the '
         'Trash, so that you can bring it back.',
   'Android emulators and SDK' =>
-    'The virtual phone goes, with the apps and data in it. Real phones are not touched.',
+    'The virtual phone is emptied: the apps and data in it go, the phone itself stays. '
+        'Real phones are not touched.',
   _ => null,
 };
 
@@ -92,3 +93,17 @@ String tierMeans(Tier tier) => switch (tier) {
   Tier.t2 => 'It can go, but you may miss it. Look before you decide.',
   Tier.notOffered => 'In use now, your own work, or needed by macOS and your apps.',
 };
+
+/// Less than this does not help a full disk, so it does not stand in the way of what does.
+const smallBytes = 500 * 1000 * 1000;
+
+/// Whether a group of [bytes] steps back behind the biggest of its kind.
+bool stepsBack(int bytes, int biggest) => bytes < smallBytes && biggest >= smallBytes;
+
+/// The tiers as they are listed: the safest first, but a small one after the big ones. What
+/// stays is last.
+List<Tier> tierOrder(int Function(Tier) total) {
+  const offered = [Tier.t0, Tier.t1, Tier.t2];
+  bool small(Tier t) => total(t) < smallBytes;
+  return [...offered.where((t) => !small(t)), ...offered.where(small), Tier.notOffered];
+}

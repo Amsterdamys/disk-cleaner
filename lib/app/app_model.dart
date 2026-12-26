@@ -14,6 +14,9 @@ import '../engine/store/store.dart';
 import '../engine/verdict/judge.dart';
 import '../engine/wire.dart';
 
+/// The three ways the Overview lists what is on the disk.
+enum OverviewView { groups, biggest, folders }
+
 enum Screen { overview, whatCanGo, plan, history, settings }
 
 typedef AnalyseDisk = Future<Analysis> Function(
@@ -131,7 +134,25 @@ class AppModel extends ChangeNotifier {
     }
   }
 
+  /// Whether the details were opened from the Overview, so that there is a way back.
+  bool fromOverview = false;
+
+  /// What is open on the Overview; it is kept while another screen shows.
+  OverviewView overviewView = OverviewView.groups;
+  final overviewOpen = <String>{};
+
+  void toggleOverview(String id) {
+    if (!overviewOpen.remove(id)) overviewOpen.add(id);
+    _changed();
+  }
+
+  void showOverview(OverviewView view) {
+    overviewView = view;
+    _changed();
+  }
+
   void go(Screen to) {
+    fromOverview = false;
     screen = to;
     _changed();
   }
@@ -353,26 +374,22 @@ class AppModel extends ChangeNotifier {
 
   // What can go
 
-  void openCategory(String name) {
-    categoryFilter = name;
-    tierFilter = null;
-    search = '';
-    selectedId = null;
-    go(Screen.whatCanGo);
-  }
+  void openCategory(String name) => _details(category: name);
 
-  /// Opens the things of one category that are in one tier.
-  void openGroup(Tier tier, String name) {
-    openCategory(name);
+  /// Opens the things of one category that are in one tier, at the thing [id].
+  void openGroup(Tier tier, String name, {String? id}) =>
+      _details(tier: tier, category: name, id: id);
+
+  void openItem(String id) => _details(id: id);
+
+  void _details({Tier? tier, String? category, String? id}) {
     tierFilter = tier;
-  }
-
-  void openItem(String id) {
-    categoryFilter = null;
-    tierFilter = null;
+    categoryFilter = category;
     search = '';
     selectedId = id;
-    go(Screen.whatCanGo);
+    fromOverview = fromOverview || screen == Screen.overview;
+    screen = Screen.whatCanGo;
+    _changed();
   }
 
   void filter({Tier? tier, String? category, String? search}) {

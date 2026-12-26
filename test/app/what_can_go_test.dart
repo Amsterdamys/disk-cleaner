@@ -100,6 +100,35 @@ void main() {
     expect(row('tmp3'), findsNothing);
   });
 
+  testWidgets('big things come first, tiny ones are behind one line', (tester) async {
+    final h = await open(
+      tester,
+      items: [
+        judged(item('packages', size: 16), Tier.t0),
+        judged(item('build', size: .0045, category: 'Docker'), Tier.t0),
+        judged(item('copy', size: .0089, category: 'Git worktrees'), Tier.t1),
+        judged(item('phone', size: 94, category: 'Android emulators and SDK'), Tier.t2),
+      ],
+    );
+    double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
+    expect(top('heading-t0'), lessThan(top('heading-t2')));
+    expect(top('heading-t2'), lessThan(top('heading-t1')));
+    expect(row('build'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('smaller-t0')));
+    await tester.pump();
+    expect(row('build'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('smaller-t0')));
+    await tester.pump();
+    expect(row('build'), findsNothing);
+
+    h.model.filter(search: 'build');
+    await tester.pump();
+    expect(row('build'), findsOneWidget, reason: 'a search shows what it finds');
+    h.model.openItem('test:build');
+    await tester.pump();
+    expect(row('build'), findsOneWidget, reason: 'so does asking for it');
+  });
+
   testWidgets('searches by name, owner and path', (tester) async {
     await open(
       tester,

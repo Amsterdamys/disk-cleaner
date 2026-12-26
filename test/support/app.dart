@@ -60,7 +60,7 @@ List<JudgedItem> exampleItems() => [
 Analysis exampleAnalysis([List<JudgedItem>? items, DateTime? finished]) => Analysis.of(
   finished: finished ?? now,
   volume: VolumeFacts(total: 500 * gb, free: 38 * gb),
-  items: (items ?? exampleItems())..sort((a, b) => b.item.bytes.compareTo(a.item.bytes)),
+  items: [...items ?? exampleItems()]..sort((a, b) => b.item.bytes.compareTo(a.item.bytes)),
   tree: const [],
   unreadBytes: 60 * gb,
   unreadable: const [],

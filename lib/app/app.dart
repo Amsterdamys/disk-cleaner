@@ -67,6 +67,9 @@ class Shell extends StatelessWidget {
     bindings: {
       for (final (i, (screen, _, _, _)) in _screens.indexed)
         SingleActivator(_digits[i], meta: true): () => model.go(screen),
+      const SingleActivator(LogicalKeyboardKey.bracketLeft, meta: true): () {
+        if (model.fromOverview) model.go(Screen.overview);
+      },
     },
     child: Focus(
       autofocus: true,

@@ -12,6 +12,7 @@ import '../widgets/buttons.dart';
 import '../widgets/icon_tile.dart';
 import '../widgets/panel.dart';
 import '../widgets/screen_header.dart';
+import '../widgets/smaller_row.dart';
 import '../widgets/tier_mark.dart';
 import '../words.dart';
 import 'item_card.dart';
@@ -24,6 +25,14 @@ class _Group {
   final List<JudgedItem> things;
   String get id => 'group:${tier.name}:$category';
   int get bytes => things.fold(0, (s, j) => s + bytesOf(j));
+}
+
+/// The line that stands for the smaller things of a tier.
+class _Smaller {
+  _Smaller(this.tier, this.groups, this.open);
+  final Tier tier;
+  final List<_Group> groups;
+  final bool open;
 }
 
 /// Every thing found, in groups, and the card of the one selected.
@@ -43,6 +52,9 @@ class _WhatCanGoState extends State<WhatCanGo> {
 
   /// Groups that show their things.
   final _open = <String>{};
+
+  /// Tiers that show their smaller things.
+  final _smaller = <Tier>{};
 
   AppModel get model => widget.model;
 
@@ -93,11 +105,12 @@ class _WhatCanGoState extends State<WhatCanGo> {
     model.filter(search: '');
   }
 
-  /// The rows of the list: a [Tier] as a heading, a [_Group], or a thing.
+  /// The rows of the list: a [Tier] as a heading, a [_Group], a thing, or [_Smaller].
   List<Object> _entries(List<JudgedItem> shown) {
     final out = <Object>[];
     final searching = model.search.trim().isNotEmpty;
-    for (final tier in Tier.values) {
+    int total(Tier t) => shown.where((j) => j.verdict.tier == t).fold(0, (s, j) => s + bytesOf(j));
+    for (final tier in tierOrder(total)) {
       final byCategory = <String, List<JudgedItem>>{};
       for (final j in shown) {
         if (j.verdict.tier == tier) byCategory.putIfAbsent(j.item.category, () => []).add(j);
@@ -106,7 +119,17 @@ class _WhatCanGoState extends State<WhatCanGo> {
       out.add(tier);
       final groups = [for (final e in byCategory.entries) _Group(tier, e.key, e.value)]
         ..sort((a, b) => b.bytes.compareTo(a.bytes));
+      final small = searching
+          ? const <_Group>[]
+          : groups.where((g) => stepsBack(g.bytes, groups.first.bytes)).toList();
+      bool selected(_Group g) =>
+          g.id == model.selectedId || g.things.any((j) => j.item.id == model.selectedId);
+      final showSmall = _smaller.contains(tier) || small.any(selected);
       for (final g in groups) {
+        if (small.isNotEmpty && identical(g, small.first)) {
+          out.add(_Smaller(tier, small, showSmall));
+          if (!showSmall) break;
+        }
         if (g.things.length == 1) {
           out.add(g.things.single);
           continue;
@@ -129,7 +152,7 @@ class _WhatCanGoState extends State<WhatCanGo> {
   };
 
   void _move(List<Object> entries, Object? now, int by) {
-    final rows = entries.where((e) => e is! Tier).toList();
+    final rows = entries.where((e) => _id(e) != null).toList();
     if (rows.isEmpty) return;
     final at = now == null ? 0 : rows.indexOf(now) + by;
     model.select(_id(rows[at.clamp(0, rows.length - 1)])!);
@@ -172,12 +195,24 @@ class _WhatCanGoState extends State<WhatCanGo> {
 
     final shown = analysis.items.where(_matches).toList();
     final entries = _entries(shown);
-    final rows = entries.where((e) => e is! Tier);
+    final rows = entries.where((e) => _id(e) != null);
     final selected = rows.where((e) => _id(e) == model.selectedId).firstOrNull ?? rows.firstOrNull;
     final bytes = shown.fold(0, (s, j) => s + bytesOf(j));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (model.fromOverview)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: QuietButton(
+                'Back to Overview',
+                icon: Icons.arrow_back,
+                onPressed: () => model.go(Screen.overview),
+              ),
+            ),
+          ),
         ScreenHeader(
           'What can go',
           line: '${count(shown.length, 'thing')}, ${formatBytes(bytes)}',
@@ -288,6 +323,7 @@ class _WhatCanGoState extends State<WhatCanGo> {
             key: on ? _selectedRow : null,
             child: switch (entry) {
               final Tier t => _heading(t),
+              final _Smaller s => _smallerRow(s),
               final _Group g => _groupRow(g, on, entries.elementAtOrNull(i + 1) == g.things.first),
               final JudgedItem j => _thing(j, on, _inGroup(entries, i)),
               _ => const SizedBox(),
@@ -302,12 +338,28 @@ class _WhatCanGoState extends State<WhatCanGo> {
     final j = entries[at] as JudgedItem;
     for (var i = at - 1; i >= 0; i--) {
       if (entries[i] case final _Group g) return g.things.contains(j);
-      if (entries[i] is Tier) return false;
+      if (entries[i] is Tier || entries[i] is _Smaller) return false;
     }
     return false;
   }
 
+  Widget _smallerRow(_Smaller s) => SmallerRow(
+    key: ValueKey('smaller-${s.tier.name}'),
+    things: s.groups.fold(0, (n, g) => n + g.things.length),
+    bytes: s.groups.fold(0, (n, g) => n + g.bytes),
+    open: s.open,
+    onTap: () {
+      setState(() => s.open ? _smaller.remove(s.tier) : _smaller.add(s.tier));
+      // The selected one would keep the line open.
+      final id = model.selectedId;
+      if (s.open && s.groups.any((g) => g.id == id || g.things.any((j) => j.item.id == id))) {
+        model.selectedId = null;
+      }
+    },
+  );
+
   Widget _heading(Tier tier) => Padding(
+    key: ValueKey('heading-${tier.name}'),
     padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

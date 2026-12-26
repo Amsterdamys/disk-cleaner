@@ -102,6 +102,10 @@ ThemeData appTheme() {
     // A hand over everything that can be pressed; Material shows it only on the web.
     textButtonTheme: const TextButtonThemeData(style: _hand),
     iconButtonTheme: const IconButtonThemeData(style: _hand),
+    checkboxTheme: const CheckboxThemeData(
+      mouseCursor: WidgetStateMouseCursor.clickable,
+      side: BorderSide(color: mutedColor, width: 1.5),
+    ),
     switchTheme: SwitchThemeData(
       mouseCursor: WidgetStateMouseCursor.clickable,
       thumbColor: const WidgetStatePropertyAll(textColor),

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../engine/analysis.dart';
 import '../../engine/format.dart';
 import '../../engine/items/item.dart';
-import '../../engine/verdict/judge.dart';
 import '../app_model.dart';
 import '../plain.dart';
 import '../theme.dart';
@@ -14,24 +13,14 @@ import '../widgets/ring.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/tier_mark.dart';
 import '../words.dart';
+import 'overview_groups.dart';
 
 const _offered = [Tier.t0, Tier.t1, Tier.t2];
 
 /// What fills the disk, and one button.
-class Overview extends StatefulWidget {
+class Overview extends StatelessWidget {
   const Overview(this.model, {super.key});
   final AppModel model;
-
-  @override
-  State<Overview> createState() => _OverviewState();
-}
-
-enum _View { groups, biggest, folders }
-
-class _OverviewState extends State<Overview> {
-  _View _view = _View.groups;
-
-  AppModel get model => widget.model;
 
   @override
   Widget build(BuildContext context) {
@@ -82,18 +71,22 @@ class _OverviewState extends State<Overview> {
         spacing: 8,
         children: [
           for (final (name, view) in const [
-            ('What can go', _View.groups),
-            ('Biggest', _View.biggest),
-            ('Folders', _View.folders),
+            ('What can go', OverviewView.groups),
+            ('Biggest', OverviewView.biggest),
+            ('Folders', OverviewView.folders),
           ])
-            Choice(name, selected: _view == view, onTap: () => setState(() => _view = view)),
+            Choice(
+              name,
+              selected: model.overviewView == view,
+              onTap: () => model.showOverview(view),
+            ),
         ],
       ),
       Expanded(
-        child: switch (_view) {
-          _View.groups => _Groups(model, a),
-          _View.biggest => _TopTen(model, a),
-          _View.folders => _Tree(model, a),
+        child: switch (model.overviewView) {
+          OverviewView.groups => OverviewGroups(model, a),
+          OverviewView.biggest => _TopTen(model, a),
+          OverviewView.folders => _Tree(model, a),
         },
       ),
     ],
@@ -251,124 +244,6 @@ class _Welcome extends StatelessWidget {
   );
 }
 
-/// What was found, by whether it can go, in words anyone knows.
-class _Groups extends StatefulWidget {
-  const _Groups(this.model, this.analysis);
-  final AppModel model;
-  final Analysis analysis;
-
-  @override
-  State<_Groups> createState() => _GroupsState();
-}
-
-class _GroupsState extends State<_Groups> {
-  bool _kept = false;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    children: [
-      for (final tier in Tier.values)
-        Padding(padding: const EdgeInsets.only(bottom: 12), child: _tier(tier)),
-      if (widget.analysis.unreadBytes > 0)
-        Text(
-          '${formatBytes(widget.analysis.unreadBytes)} more is macOS itself, or closed to this app.',
-          style: smallStyle,
-        ),
-    ],
-  );
-
-  Widget _tier(Tier tier) {
-    final groups = <String, List<JudgedItem>>{};
-    for (final j in widget.analysis.items) {
-      if (j.verdict.tier == tier) groups.putIfAbsent(j.item.category, () => []).add(j);
-    }
-    int sum(List<JudgedItem> l) => l.fold(0, (s, j) => s + bytesOf(j));
-    final rows = groups.entries.toList()..sort((a, b) => sum(b.value).compareTo(sum(a.value)));
-    final all = rows.fold(0, (s, g) => s + sum(g.value));
-    final kept = tier == Tier.notOffered;
-    final open = !kept || _kept;
-    return Panel(
-      radius: mediumRadius,
-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 14,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 1,
-                    children: [
-                      TierMark(tier, style: headingStyle),
-                      Text(
-                        rows.isEmpty ? 'Nothing right now.' : tierMeans(tier),
-                        style: smallStyle,
-                      ),
-                    ],
-                  ),
-                ),
-                if (kept && rows.isNotEmpty)
-                  QuietButton(
-                    open ? 'Hide' : 'Show',
-                    onPressed: () => setState(() => _kept = !_kept),
-                  ),
-                Text(
-                  formatBytes(all),
-                  key: ValueKey('total-${tier.name}'),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          if (open)
-            for (final MapEntry(key: name, value: list) in rows)
-              _group(tier, name, list, sum(list)),
-        ],
-      ),
-    );
-  }
-
-  Widget _group(Tier tier, String name, List<JudgedItem> list, int bytes) => Pressable(
-    key: ValueKey('group-${tier.name}-$name'),
-    radius: smallRadius,
-    onTap: () => widget.model.openGroup(tier, name),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      child: Row(
-        spacing: 12,
-        children: [
-          IconTile.category(name, size: 34),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(plainOf(name, tier).name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text(plainOf(name, tier).what, style: smallStyle),
-              ],
-            ),
-          ),
-          Text(count(list.length, 'thing'), style: smallStyle),
-          SizedBox(
-            width: MediaQuery.textScalerOf(context).scale(76),
-            child: Text(
-              formatBytes(bytes),
-              textAlign: TextAlign.right,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          const Icon(Icons.chevron_right, size: 20, color: mutedColor),
-        ],
-      ),
-    ),
-  );
-}
-
 class _TopTen extends StatelessWidget {
   const _TopTen(this.model, this.analysis);
   final AppModel model;
@@ -385,6 +260,7 @@ class _TopTen extends StatelessWidget {
       final share = lines == 0 ? 0.0 : (box.maxHeight - foot - gap * (lines - 1)) / lines;
       final height = share.clamp(78.0, 118.0);
       return SingleChildScrollView(
+        key: const PageStorageKey('overview-biggest'),
         child: Column(
           spacing: gap,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -484,14 +360,16 @@ class _Tree extends StatefulWidget {
 }
 
 class _TreeState extends State<_Tree> {
-  late final _open = {widget.model.home};
+  /// What was opened or closed, kept in the model; the home folder is open at first.
+  bool _isOpen(String path) =>
+      widget.model.overviewOpen.contains('folder:$path') != (path == widget.model.home);
 
   @override
   Widget build(BuildContext context) {
     final rows = <(TreeRow, int)>[];
     void add(TreeRow r, int depth) {
       rows.add((r, depth));
-      if (!_open.contains(r.path)) return;
+      if (!_isOpen(r.path)) return;
       for (final c in r.children) {
         add(c, depth + 1);
       }
@@ -505,6 +383,7 @@ class _TreeState extends State<_Tree> {
       radius: mediumRadius,
       padding: const EdgeInsets.all(8),
       child: ListView.builder(
+        key: const PageStorageKey('overview-folders'),
         itemCount: rows.length + (unread > 0 ? 1 : 0),
         itemBuilder: (context, i) => i < rows.length
             ? _row(rows[i].$1, rows[i].$2)
@@ -518,11 +397,10 @@ class _TreeState extends State<_Tree> {
     );
   }
 
-  void _toggle(TreeRow r) =>
-      setState(() => _open.contains(r.path) ? _open.remove(r.path) : _open.add(r.path));
+  void _toggle(TreeRow r) => widget.model.toggleOverview('folder:${r.path}');
 
   Widget _row(TreeRow r, int depth) {
-    final open = _open.contains(r.path);
+    final open = _isOpen(r.path);
     final canOpen = r.children.isNotEmpty;
     return Pressable(
       key: ValueKey('tree-${r.path}'),
