@@ -178,8 +178,8 @@ Settings. Each has an icon on a small coloured tile. Content sits on rounded tra
 | What can go | The list of items, with filters by tier and "Identified by AI", and search | The item card (§7.3) for the selected row |
 | Plan | The ring with the selected amount against the goal, "Remove N GB", "Dry run" | The rows by tier, each with a switch |
 
-**Colour.** Green, amber and blue mean safe (T0), likely fine (T1) and your call (T2), and
-nothing else, everywhere including the tree and the map. The word always stands beside the
+**Colour.** Green, amber and blue mean safe (T0), likely fine (T1) and your call (T2), or the
+group of the same ease (temporary, not used for a long time, check first), and nothing else, everywhere including the tree and the map. The word always stands beside the
 colour. Category icons, buttons, switches and selection use violet, pink and grey only. An
 item's class (§13.1) is shown as a word, not a colour. Red is kept for a removal that failed.
 
@@ -198,20 +198,34 @@ reachable; removal in progress; result, with any gap explained (§19); a tool no
 
 **What the first real use changed** (this wins over older text below):
 
-- **Words for the tiers:** T0 "Safe to remove", T1 "Probably safe", T2 "Check first", not offered
-  "Leave alone". Each has one sentence that says what it means.
+- **Things are grouped by how easily they go**, not by tier (`lib/engine/plan/shelf.dart`):
+  1. "Temporary files": everything made for a while. Class cache, build or download, git worktrees
+     and the Trash, also when it was used today.
+  2. "Not used for a long time": nobody changed or opened it for 60 days, or its rule says T1.
+  3. "Check first": the rest of what may go.
+  4. "Temporary, but in use now": temporary, but held by a program or changed in the last 24 hours.
+     It names what holds it. Closed at first.
+  5. "Leave alone": everything else. Closed at first.
+- **Easy and big together decide the order** of categories, and of the things in them: size
+  divided by the square root of the pain of §15.2 per item. The root makes size count as much as
+  ease. For T0 the use weight is 1: it comes back, used or not.
+- **"Used" of an unknown thing** is the later of its last change and the last time one of its
+  larger files was opened, so a film that was watched lately is not called unused.
+- **Tiers stay** as the property of one thing, on its card and in the plan: T0 "Safe to remove",
+  T1 "Probably safe", T2 "Check first", not offered "Leave alone". They alone decide what the app
+  ticks by itself; the groups change nothing about that.
 - **Plain categories:** on screen a category has a name and a sentence for someone who does not
   know the tool behind it (`lib/app/plain.dart`). Names of tools stay in the details.
-- **Overview** opens with "What can go": the four tiers, and in each the categories with their
+- **Overview** opens with "What can go": the groups above, and in each the categories with their
   size. "Biggest" and "Folders" are the other two views.
 - **Categories open in place** on the Overview: what happens if they go, the eight biggest things
   with a box each that puts them in the plan, and one button for all of them. Only "Details" and
   "See all" lead to What can go, which then has "Back to Overview" (also ⌘[). What was open and
   the scroll position are kept.
-- **What can go** lists tiers, then categories, then things. A category has a card of its own and
+- **What can go** lists the same groups, then categories, then things. A category has a card of its own and
   one button that adds all of it to the plan.
-- **Size decides what is in front.** In both lists a tier with less than 500 MB comes after the
-  bigger ones (on the Overview as one closed line), and in a tier the categories under 500 MB are
+- **Size decides what is in front.** In both lists a group with less than 500 MB comes after the
+  bigger ones (on the Overview as one closed line), and in a group the categories under 500 MB are
   one line, "N smaller things", that opens. When everything is small, nothing is folded. The plan
   is not folded or reordered: what is about to go is always in view.
 - **An unknown thing** is named after its place: "Data of X", "hf in some-project". Only what no

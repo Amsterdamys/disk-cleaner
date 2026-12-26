@@ -117,4 +117,17 @@ void main() {
     expect(disk.realPath('$d/none'), isNull);
     expect(disk.realPath('/tmp'), '/private/tmp');
   });
+
+  test('says when a file was last opened', () {
+    final dir = tempDir();
+    final file = File('${dir.path}/film')..writeAsBytesSync([1]);
+    file.setLastModifiedSync(DateTime(2024, 3, 1));
+    file.setLastAccessedSync(DateTime(2025, 6, 7, 8));
+    for (final e in [reader.stat(file.path)!, reader.list(dir.path).entries.single]) {
+      expect(e.modified, DateTime(2024, 3, 1));
+      expect(e.opened, DateTime(2025, 6, 7, 8));
+      expect(e.owner, greaterThan(0), reason: 'what follows it is still read right');
+      expect(e.logical, 1);
+    }
+  });
 }

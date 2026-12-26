@@ -56,6 +56,7 @@ class BulkDiskReader implements DiskReader, Finalizable {
   static const _device = 0x2;
   static const _type = 0x8;
   static const _modified = 0x400;
+  static const _opened = 0x1000;
   static const _owner = 0x8000;
   static const _flags = 0x40000;
   static const _fileId = 0x2000000;
@@ -84,6 +85,7 @@ class BulkDiskReader implements DiskReader, Finalizable {
         _device |
         _type |
         _modified |
+        _opened |
         _owner |
         _flags |
         _fileId;
@@ -204,6 +206,7 @@ class BulkDiskReader implements DiskReader, Finalizable {
     q += 8;
 
     var device = 0, type = 0, owner = 0, flags = 0, inode = 0, micros = 0;
+    DateTime? opened;
     if (common & _device != 0) {
       device = _data.getInt32(q, e);
       q += 4;
@@ -214,6 +217,11 @@ class BulkDiskReader implements DiskReader, Finalizable {
     }
     if (common & _modified != 0) {
       micros = _data.getInt64(q, e) * 1000000 + _data.getInt64(q + 8, e) ~/ 1000;
+      q += 16;
+    }
+    if (common & _opened != 0) {
+      final at = _data.getInt64(q, e) * 1000000 + _data.getInt64(q + 8, e) ~/ 1000;
+      opened = DateTime.fromMicrosecondsSinceEpoch(at);
       q += 16;
     }
     if (common & _owner != 0) {
@@ -261,6 +269,7 @@ class BulkDiskReader implements DiskReader, Finalizable {
       device: device,
       owner: owner,
       dataless: flags & _dataless != 0,
+      opened: opened,
     );
   }
 }

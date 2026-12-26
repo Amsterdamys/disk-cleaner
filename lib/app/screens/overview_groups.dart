@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../engine/analysis.dart';
 import '../../engine/format.dart';
-import '../../engine/items/item.dart';
+import '../../engine/plan/shelf.dart';
 import '../../engine/plan/solver.dart';
 import '../../engine/verdict/judge.dart';
 import '../app_model.dart';
@@ -17,7 +17,7 @@ import '../widgets/smaller_row.dart';
 import '../widgets/tier_mark.dart';
 import '../words.dart';
 
-/// Everything found, by whether it can go. Categories open in place.
+/// Everything found, the easiest and biggest first. Categories open in place.
 class OverviewGroups extends StatelessWidget {
   const OverviewGroups(this.model, this.analysis, {super.key});
   final AppModel model;
@@ -26,42 +26,47 @@ class OverviewGroups extends StatelessWidget {
   /// How many things an open category lists; the rest is one press away.
   static const _listed = 8;
 
-  static int _sum(Iterable<JudgedItem> l) => l.fold(0, (s, j) => s + bytesOf(j));
-
-  int _total(Tier t) => _sum(analysis.items.where((j) => j.verdict.tier == t));
-
   bool _isOpen(String id) => model.overviewOpen.contains(id);
 
   @override
-  Widget build(BuildContext context) => ListView(
-    key: const PageStorageKey('overview-groups'),
-    children: [
-      for (final tier in tierOrder(_total))
-        Padding(padding: const EdgeInsets.only(bottom: 12), child: _tier(context, tier)),
-      if (analysis.unreadBytes > 0)
-        Text(
-          '${formatBytes(analysis.unreadBytes)} more is macOS itself, or closed to this app.',
-          style: smallStyle,
-        ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final groups = {for (final s in Shelf.values) s: groupsOf(analysis.items, s, analysis.at)};
+    int total(Shelf s) => groups[s]!.fold(0, (n, g) => n + g.bytes);
+    // What cannot go now, and what is tiny beside the rest, is closed at first.
+    final most = Shelf.values.where((s) => s.offered).map(total).reduce(max);
+    return ListView(
+      key: const PageStorageKey('overview-groups'),
+      children: [
+        for (final s in shelfOrder(total))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _shelf(
+              context,
+              s,
+              groups[s]!,
+              total(s),
+              closed: !s.offered || stepsBack(total(s), most),
+            ),
+          ),
+        if (analysis.unreadBytes > 0)
+          Text(
+            '${formatBytes(analysis.unreadBytes)} more is macOS itself, or closed to this app.',
+            style: smallStyle,
+          ),
+      ],
+    );
+  }
 
-  Widget _tier(BuildContext context, Tier tier) {
-    final groups = <String, List<JudgedItem>>{};
-    for (final j in analysis.items) {
-      if (j.verdict.tier == tier) groups.putIfAbsent(j.item.category, () => []).add(j);
-    }
-    final rows = groups.entries.toList()..sort((a, b) => _sum(b.value).compareTo(_sum(a.value)));
-    final all = _total(tier);
-    final biggest = rows.isEmpty ? 0 : _sum(rows.first.value);
-    final big = rows.where((g) => !stepsBack(_sum(g.value), biggest)).toList();
-    final small = rows.skip(big.length).toList();
-    final smallThings = small.expand((g) => g.value).toList();
-    // What stays, and what is tiny beside the rest, is closed at first.
-    final most = [Tier.t0, Tier.t1, Tier.t2].map(_total).reduce(max);
-    final closed = tier == Tier.notOffered || stepsBack(all, most);
-    final open = !closed || _isOpen('tier:${tier.name}');
-    final smaller = 'smaller:${tier.name}';
+  Widget _shelf(
+    BuildContext context,
+    Shelf shelf,
+    List<Group> groups,
+    int all, {
+    required bool closed,
+  }) {
+    final (big, small) = bigAndSmall(groups);
+    final open = !closed || _isOpen('shelf:${shelf.name}');
+    final smaller = 'smaller:${shelf.name}';
     return Panel(
       radius: mediumRadius,
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
@@ -79,23 +84,23 @@ class OverviewGroups extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 1,
                     children: [
-                      TierMark(tier, style: headingStyle),
+                      ShelfMark(shelf, style: headingStyle),
                       Text(
-                        rows.isEmpty ? 'Nothing right now.' : tierMeans(tier),
+                        groups.isEmpty ? 'Nothing right now.' : shelfMeans(shelf),
                         style: smallStyle,
                       ),
                     ],
                   ),
                 ),
-                if (closed && rows.isNotEmpty)
+                if (closed && groups.isNotEmpty)
                   QuietButton(
                     open ? 'Hide' : 'Show',
-                    key: ValueKey('show-${tier.name}'),
-                    onPressed: () => model.toggleOverview('tier:${tier.name}'),
+                    key: ValueKey('show-${shelf.name}'),
+                    onPressed: () => model.toggleOverview('shelf:${shelf.name}'),
                   ),
                 Text(
                   formatBytes(all),
-                  key: ValueKey('total-${tier.name}'),
+                  key: ValueKey('total-${shelf.name}'),
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
               ],
@@ -103,34 +108,32 @@ class OverviewGroups extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           if (open) ...[
-            for (final MapEntry(key: name, value: list) in big)
-              ..._group(context, tier, name, list),
+            for (final g in big) ..._group(context, g),
             if (small.isNotEmpty)
               SmallerRow(
-                key: ValueKey('smaller-${tier.name}'),
-                things: smallThings.length,
-                bytes: _sum(smallThings),
+                key: ValueKey('smaller-${shelf.name}'),
+                things: small.fold(0, (n, g) => n + g.things.length),
+                bytes: small.fold(0, (n, g) => n + g.bytes),
                 open: _isOpen(smaller),
                 onTap: () => model.toggleOverview(smaller),
               ),
             if (_isOpen(smaller))
-              for (final MapEntry(key: name, value: list) in small)
-                ..._group(context, tier, name, list),
+              for (final g in small) ..._group(context, g),
           ],
         ],
       ),
     );
   }
 
-  List<Widget> _group(BuildContext context, Tier tier, String name, List<JudgedItem> list) {
-    final id = 'group:${tier.name}:$name';
+  List<Widget> _group(BuildContext context, Group group) {
+    final Group(:id, :shelf, category: name, :things, :bytes) = group;
     final open = _isOpen(id);
-    final plain = plainOf(name, tier);
+    final plain = plainOf(name, shelf);
     return [
       Semantics(
         expanded: open,
         child: Pressable(
-          key: ValueKey('group-${tier.name}-$name'),
+          key: ValueKey('group-${shelf.name}-$name'),
           radius: smallRadius,
           onTap: () => model.toggleOverview(id),
           child: Padding(
@@ -148,15 +151,15 @@ class OverviewGroups extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text(count(list.length, 'thing'), style: smallStyle),
-                _bytes(context, _sum(list), FontWeight.w700),
+                Text(count(things.length, 'thing'), style: smallStyle),
+                _bytes(context, bytes, FontWeight.w700),
                 Icon(open ? Icons.expand_more : Icons.chevron_right, size: 20, color: mutedColor),
               ],
             ),
           ),
         ),
       ),
-      if (open) _things(context, tier, name, list),
+      if (open) _things(context, group),
     ];
   }
 
@@ -169,12 +172,13 @@ class OverviewGroups extends StatelessWidget {
     ),
   );
 
-  /// The biggest things of a category, each with a box that puts it in the plan.
-  Widget _things(BuildContext context, Tier tier, String name, List<JudgedItem> list) {
-    final offered = tier != Tier.notOffered;
-    final things = [...list]..sort((a, b) => bytesOf(b).compareTo(bytesOf(a)));
+  /// The first things of a category, each with a box that puts it in the plan.
+  Widget _things(BuildContext context, Group group) {
+    final Group(:shelf, category: name, :things) = group;
+    final offered = shelf.offered;
+    int sum(Iterable<JudgedItem> l) => l.fold(0, (s, j) => s + bytesOf(j));
     final toGo = things.where((j) => model.plannedAction(j.item) == null).toList();
-    final after = afterwards(name, tier);
+    final after = afterwards(name, shelf);
     return Padding(
       padding: const EdgeInsets.fromLTRB(46, 0, 0, 12),
       child: Column(
@@ -185,7 +189,7 @@ class OverviewGroups extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
               child: Text('If they go: $after', style: smallStyle),
             ),
-          for (final j in things.take(_listed)) _thing(context, tier, name, j),
+          for (final j in things.take(_listed)) _thing(context, shelf, name, j),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
             child: Wrap(
@@ -196,8 +200,8 @@ class OverviewGroups extends StatelessWidget {
                 if (offered && toGo.isNotEmpty)
                   QuietButton(
                     toGo.length == 1
-                        ? 'Add to the plan · ${formatBytes(_sum(toGo))}'
-                        : 'Add all ${toGo.length} to the plan · ${formatBytes(_sum(toGo))}',
+                        ? 'Add to the plan · ${formatBytes(sum(toGo))}'
+                        : 'Add all ${toGo.length} to the plan · ${formatBytes(sum(toGo))}',
                     onPressed: model.removing ? null : () => model.addAll(toGo),
                   ),
                 if (offered && toGo.length < things.length)
@@ -205,7 +209,7 @@ class OverviewGroups extends StatelessWidget {
                 if (things.length > _listed)
                   QuietButton(
                     'See all ${things.length}',
-                    onPressed: () => model.openGroup(tier, name),
+                    onPressed: () => model.openGroup(shelf, name),
                   ),
               ],
             ),
@@ -215,12 +219,12 @@ class OverviewGroups extends StatelessWidget {
     );
   }
 
-  Widget _thing(BuildContext context, Tier tier, String name, JudgedItem j) {
+  Widget _thing(BuildContext context, Shelf shelf, String name, JudgedItem j) {
     final action = defaultAction(j.item);
     final planned = model.plannedAction(j.item) != null;
     return Row(
       children: [
-        if (tier != Tier.notOffered && action != null)
+        if (shelf.offered && action != null)
           Checkbox(
             key: ValueKey('pick-${j.item.id}'),
             value: planned,
@@ -233,7 +237,7 @@ class OverviewGroups extends StatelessWidget {
           child: Pressable(
             key: ValueKey('thing-${j.item.id}'),
             radius: smallRadius,
-            onTap: () => model.openGroup(tier, name, id: j.item.id),
+            onTap: () => model.openGroup(shelf, name, id: j.item.id),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               child: Row(
@@ -244,7 +248,7 @@ class OverviewGroups extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(j.item.title),
-                        Text(j.verdict.reason, style: smallStyle),
+                        Text(whyHere(j, analysis.at), style: smallStyle),
                       ],
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../engine/analysis.dart';
 import '../../engine/format.dart';
 import '../../engine/items/item.dart';
+import '../../engine/plan/shelf.dart';
 import '../app_model.dart';
 import '../plain.dart';
 import '../theme.dart';
@@ -16,6 +17,7 @@ import '../words.dart';
 import 'overview_groups.dart';
 
 const _offered = [Tier.t0, Tier.t1, Tier.t2];
+const _shelves = [Shelf.temporary, Shelf.forgotten, Shelf.look];
 
 /// What fills the disk, and one button.
 class Overview extends StatelessWidget {
@@ -128,7 +130,13 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final volume = model.volume;
-    final totals = model.analysis?.totals ?? const <Tier, int>{};
+    final totals = <Shelf, int>{};
+    if (model.analysis case final a?) {
+      for (final j in a.items) {
+        final s = shelfOf(j, a.at);
+        if (s.offered) totals[s] = (totals[s] ?? 0) + bytesOf(j);
+      }
+    }
     final canGo = totals.values.fold(0, (a, b) => a + b);
     final scanned = model.analysis != null;
     final nothing = scanned && canGo == 0;
@@ -148,10 +156,10 @@ class _Hero extends StatelessWidget {
                   child: Column(
                     spacing: 6,
                     children: [
-                      for (final t in _offered)
+                      for (final t in _shelves)
                         Row(
                           children: [
-                            Expanded(child: TierMark(t)),
+                            Expanded(child: ShelfMark(t)),
                             Text(
                               formatBytes(totals[t] ?? 0),
                               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -191,7 +199,7 @@ class _Hero extends StatelessWidget {
     );
   }
 
-  Widget _ring(int used, int total, Map<Tier, int> totals, double size) {
+  Widget _ring(int used, int total, Map<Shelf, int> totals, double size) {
     final canGo = totals.values.fold(0, (a, b) => a + b);
     final parts = formatBytes(used).split(' ');
     return Ring(
@@ -201,12 +209,12 @@ class _Hero extends StatelessWidget {
       label: [
         '${formatBytes(used)} used of ${formatBytes(total)}.',
         if (canGo > 0)
-          '${[for (final t in _offered)
-            if ((totals[t] ?? 0) > 0) '${formatBytes(totals[t]!)} ${tierWord(t).toLowerCase()}'].join(', ')}.',
+          '${[for (final t in _shelves)
+            if ((totals[t] ?? 0) > 0) '${shelfWord(t)}: ${formatBytes(totals[t]!)}'].join(', ')}.',
       ].join(' '),
       parts: [
         (accentColor, (used - canGo) / total),
-        for (final t in _offered) (tierColor(t), (totals[t] ?? 0) / total),
+        for (final t in _shelves) (shelfColor(t), (totals[t] ?? 0) / total),
       ],
     );
   }

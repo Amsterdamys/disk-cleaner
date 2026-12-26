@@ -116,4 +116,16 @@ void main() {
     final o = await openFiles(lsof: 'p1\ncnode\nn/h/code/x/new/f\n');
     expect(judge(i, testGuard(), o, now).tier, Tier.t0);
   });
+
+  test('what only has to be closed, or to rest, can go later', () async {
+    Future<bool> later(Item i, [String lsof = 'p1\ncother\nn/x\n']) async =>
+        judge(i, testGuard(), await openFiles(lsof: lsof), now).later;
+    expect(await later(item('x'), 'p1\ncjava\nn/h/code/x/db\n'), isTrue);
+    expect(await later(item('x', lockFile: 'a.lock')), isTrue);
+    expect(await later(item('x', tier: day, lastUsed: now)), isTrue);
+    expect(await later(item('x')), isFalse, reason: 'it can go now');
+    expect(await later(item('x', actions: [])), isFalse);
+    expect(await later(item('x', paths: ['/h/.ssh'])), isFalse);
+    expect(await later(item('x', tier: const TierRule(Tier.notOffered))), isFalse);
+  });
 }

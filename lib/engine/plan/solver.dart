@@ -23,6 +23,7 @@ double painPerGb(JudgedItem judged, ItemAction action, DateTime now) {
   final limit = item.tier.when.values.map((w) => w.unusedDays).nonNulls.firstOrNull ?? 90;
   final days = item.lastUsed == null ? null : now.difference(item.lastUsed!).inDays;
   final use = switch (days) {
+    _ when judged.verdict.tier == Tier.t0 => 1.0, // it comes back, used or not
     null => 2.0,
     > 365 => .5,
     final d when d >= limit => 1.0,

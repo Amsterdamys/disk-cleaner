@@ -52,17 +52,17 @@ void main() {
 
   Finder row(String title) => find.byKey(ValueKey('item-test:$title'));
 
-  testWidgets('filters by tier; at first everything that may go', (tester) async {
+  testWidgets('filters by shelf; at first everything that may go', (tester) async {
     await open(tester);
     expect(row('Docker cache'), findsOneWidget);
     expect(row('Simulators'), findsNothing, reason: 'not offered');
     expect(find.text('6 things, 58.1 GB'), findsOneWidget);
     for (final (filter, there, gone) in [
-      ('Safe to remove', 'Docker cache', 'Emulator: tablet'),
-      ('Probably safe', 'Emulator: tablet', 'Docker cache'),
-      ('Check first', 'Video files', 'Docker cache'),
-      ('Leave alone', 'Simulators', 'Docker cache'),
-      ('All', 'Docker cache', 'Simulators'),
+      ('temporary', 'Docker cache', 'Emulator: tablet'),
+      ('forgotten', 'Emulator: tablet', 'Docker cache'),
+      ('look', 'Video files', 'Docker cache'),
+      ('stays', 'Simulators', 'Docker cache'),
+      ('all', 'Docker cache', 'Simulators'),
     ]) {
       await tester.tap(find.byKey(ValueKey('filter-$filter')));
       await tester.pump();
@@ -92,10 +92,10 @@ void main() {
     await tester.tap(find.text('Take them out'));
     await tester.pump();
     expect(h.model.plan!.selected, isEmpty);
-    await tester.tap(find.byKey(const ValueKey('group:t0:Temp and crash files')));
+    await tester.tap(find.byKey(const ValueKey('group:temporary:Temp and crash files')));
     await tester.pump();
     expect(row('tmp3'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('group:t0:Temp and crash files')));
+    await tester.tap(find.byKey(const ValueKey('group:temporary:Temp and crash files')));
     await tester.pump();
     expect(row('tmp3'), findsNothing);
   });
@@ -106,18 +106,21 @@ void main() {
       items: [
         judged(item('packages', size: 16), Tier.t0),
         judged(item('build', size: .0045, category: 'Docker'), Tier.t0),
-        judged(item('copy', size: .0089, category: 'Git worktrees'), Tier.t1),
-        judged(item('phone', size: 94, category: 'Android emulators and SDK'), Tier.t2),
+        judged(item('old notes', size: .0089, cls: ItemClass.state, category: 'App data'), Tier.t1),
+        judged(
+          item('phone', size: 94, cls: ItemClass.state, category: 'Android emulators and SDK'),
+          Tier.t2,
+        ),
       ],
     );
     double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
-    expect(top('heading-t0'), lessThan(top('heading-t2')));
-    expect(top('heading-t2'), lessThan(top('heading-t1')));
+    expect(top('heading-temporary'), lessThan(top('heading-look')));
+    expect(top('heading-look'), lessThan(top('heading-forgotten')));
     expect(row('build'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('smaller-t0')));
+    await tester.tap(find.byKey(const ValueKey('smaller-temporary')));
     await tester.pump();
     expect(row('build'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('smaller-t0')));
+    await tester.tap(find.byKey(const ValueKey('smaller-temporary')));
     await tester.pump();
     expect(row('build'), findsNothing);
 

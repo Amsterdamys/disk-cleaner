@@ -273,11 +273,12 @@ _Done _walk(DiskReader disk, _Order order) {
       bytes += e.allocated;
       if (e.modified.isAfter(node.newest)) node.newest = e.modified;
       if (e.linkCount > 1) {
-        node.links.add(HardLink(e.name, e.device, e.inode, e.allocated, e.modified));
+        node.links.add(HardLink(e.name, e.device, e.inode, e.allocated, e.modified, e.opened));
         continue;
       }
       node.own += e.allocated;
-      if (e.allocated >= foldBelow) node.bigFiles.add(BigFile(e.name, e.allocated, e.modified));
+      if (e.allocated >= foldBelow)
+        node.bigFiles.add(BigFile(e.name, e.allocated, e.modified, e.opened));
     }
   }
 
@@ -335,7 +336,7 @@ void _finish(DirNode node, Set<(int, int)> seen) {
   for (final l in node.links) {
     if (!seen.add((l.device, l.inode))) continue;
     node.bytes += l.bytes;
-    if (l.bytes >= foldBelow) node.bigFiles.add(BigFile(l.name, l.bytes, l.modified));
+    if (l.bytes >= foldBelow) node.bigFiles.add(BigFile(l.name, l.bytes, l.modified, l.opened));
   }
   node.links = const [];
   for (final c in node.children) {

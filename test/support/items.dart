@@ -24,6 +24,7 @@ Item item(
   bool ownedByUser = true,
   bool checkGit = false,
   String category = 'Package manager caches',
+  String? worktreeOf,
 }) {
   final at = paths ?? ['/h/code/$name'];
   final bytes = (size * gb).round();
@@ -58,6 +59,7 @@ Item item(
     candidate: candidate,
     ownedByUser: ownedByUser,
     checkGit: checkGit,
+    worktreeOf: worktreeOf,
   );
 }
 

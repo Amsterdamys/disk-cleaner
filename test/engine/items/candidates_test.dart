@@ -179,4 +179,21 @@ void main() {
     )).single;
     expect([i.category, i.actions, i.refusal], ['macOS', isEmpty, 'a part of macOS keeps it']);
   });
+
+  test('a film that was watched lately is not unused', () async {
+    final old = DateTime(2025), lately = DateTime(2026, 5);
+    final c = await candidates(
+      FakeDisk()
+        ..dir('/h/Movies', modified: old)
+        ..file('/h/Movies/a.mkv', 900 * mb, modified: old, opened: lately)
+        ..dir('/h/lab', modified: old)
+        ..file('/h/lab/b.bin', 900 * mb, modified: old, opened: lately)
+        ..file('/h/lab/c.bin', 300 * mb, modified: old),
+    );
+    expect(c, hasLength(2));
+    for (final i in c) {
+      expect(i.lastUsed, lately, reason: i.title);
+      expect(i.evidence.map((e) => e.fact), contains(startsWith('Last opened')));
+    }
+  });
 }

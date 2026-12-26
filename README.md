@@ -7,8 +7,9 @@ only what you approve. It is made for people who develop software on a Mac.
 
 ## What it does
 
-- Reads the disk and sorts it: what is safe to remove, what probably is, what to check first and
-  what to leave alone, each in plain categories with their size.
+- Reads the disk and sorts it by how easily things go: temporary files first, then what nobody used
+  for a long time, what to check first, and what to leave alone. Within each, what is easy and big
+  comes first.
 - Names the big things: emulators, project dependencies, git worktrees, package caches, sessions of AI coding tools, temporary folders, apps, and what it does not recognise.
 - Says for each one what it is, who it belongs to, whether it is in use, what happens if it goes
   and how to get it back.

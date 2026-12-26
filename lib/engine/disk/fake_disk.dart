@@ -22,6 +22,7 @@ class FakeDisk implements DiskReader {
     EntryType type, {
     int bytes = 0,
     DateTime? modified,
+    DateTime? opened,
     int? inode,
     int links = 1,
     int device = 1,
@@ -36,6 +37,7 @@ class FakeDisk implements DiskReader {
     linkCount: links,
     device: device,
     owner: owner,
+    opened: opened,
   );
 
   void _put(String path, DiskEntry entry) {
@@ -53,7 +55,14 @@ class FakeDisk implements DiskReader {
   }
 
   /// Files given the same [inode] are hard links of each other.
-  void file(String path, int bytes, {DateTime? modified, int? inode, int owner = 501}) {
+  void file(
+    String path,
+    int bytes, {
+    DateTime? modified,
+    DateTime? opened,
+    int? inode,
+    int owner = 501,
+  }) {
     final device = _entries[p.dirname(path)]?.device ?? 1;
     _put(
       path,
@@ -62,6 +71,7 @@ class FakeDisk implements DiskReader {
         EntryType.file,
         bytes: bytes,
         modified: modified,
+        opened: opened,
         inode: inode,
         links: inode == null ? 1 : 2,
         device: device,

@@ -71,7 +71,7 @@ Analysis full() => Analysis.of(
         refusal: 'no',
         evidence: const [Evidence('e', 's')],
       ),
-      const Verdict(Tier.t1, 'why'),
+      const Verdict(Tier.t1, 'why', later: true),
     ),
   ],
 );
@@ -81,6 +81,7 @@ void main() {
     final text = encodeAnalysis(full());
     final back = decodeAnalysis(text);
     expect(encodeAnalysis(back), text);
+    expect(back.items.first.verdict.later, isTrue);
     final i = back.items.single.item;
     expect([i.title, i.lastUsed, i.worktreeOf, i.refusal], ['t “é”', daysAgo(3), '/h/m', 'no']);
     expect(i.actions.single.sizes, {'/h/a': 6});

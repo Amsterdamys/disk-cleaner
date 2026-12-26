@@ -50,7 +50,7 @@ own files and app state go to the Trash.
 - The full specification is `docs/superpowers/specs/2026-12-25-disk-cleaner-design.md`.
 - Terms with a fixed meaning: item, owner, class (cache, build, download, state, personal,
   system, unknown), tier (safe, likely fine, your call, not offered), plan, evidence.
-- Green, amber and blue are reserved for the three safety tiers: safe, likely fine, your call.
+- Green, amber and blue are reserved for how easily things go: safe or temporary, likely fine or long unused, your call.
 - Nothing is removed that the person did not see and approve.
 - Works with no AI (rules only); with AI, verdicts show their evidence and confidence.
 - Undecided: the product name, the licence, the bundle identifier.

@@ -101,7 +101,7 @@ class _Finder {
           )
         : null;
     final changed = node?.newest ?? file!.modified;
-    final biggest = node == null ? null : _biggest(node);
+    final (biggest, opened) = node == null ? (null, file!.opened) : _biggest(node);
     _found.add(
       Item(
         id: 'candidate:${input.short(path)}',
@@ -121,7 +121,7 @@ class _Finder {
         actions: [?action],
         restore: const RestoreInfo('Restore it from the Trash.', minutes: 1, dataLost: true),
         tier: TierRule(action == null ? Tier.notOffered : Tier.t2),
-        lastUsed: changed,
+        lastUsed: opened != null && opened.isAfter(changed) ? opened : changed,
         candidate: true,
         refusal: place.refusal,
         evidence: [
@@ -130,21 +130,26 @@ class _Finder {
           if (biggest != null)
             Evidence('The largest is ${biggest.name}, ${formatBytes(biggest.bytes)}', 'the scan'),
           Evidence('Last changed ${formatAge(changed, input.now)}', 'file dates'),
+          if (opened != null)
+            Evidence('Last opened ${formatAge(opened, input.now)}', 'dates of its larger files'),
         ],
       ),
     );
   }
 
-  static BigFile? _biggest(DirNode node) {
+  /// The biggest file below [node], and when any of the larger ones was last opened.
+  static (BigFile?, DateTime?) _biggest(DirNode node) {
     BigFile? best;
+    DateTime? opened;
     final stack = [node];
     while (stack.isNotEmpty) {
       final n = stack.removeLast();
       for (final f in n.bigFiles) {
         if (best == null || f.bytes > best.bytes) best = f;
+        if (f.opened case final at? when opened == null || at.isAfter(opened)) opened = at;
       }
       stack.addAll(n.children);
     }
-    return best;
+    return (best, opened);
   }
 }

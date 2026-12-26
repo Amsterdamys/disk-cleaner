@@ -1,3 +1,6 @@
+import 'package:disk_cleaner/app/plain.dart';
+import 'package:disk_cleaner/engine/plan/shelf.dart';
+
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
@@ -76,14 +79,14 @@ void main() {
     await over(find.text('Folders'), hand);
     await over(find.text('Open System Settings'), hand);
     await over(find.byKey(const ValueKey('nav-plan')), hand);
-    await over(find.byKey(const ValueKey('group-t0-Docker')), hand);
+    await over(find.byKey(const ValueKey('group-temporary-Docker')), hand);
     await over(find.text('Disk Cleaner'), SystemMouseCursors.basic);
     h.model.prepare(h.model.goal);
     await tester.pumpAndSettle();
     await over(find.byType(Switch).first, hand);
     await over(find.text('Dry run'), hand);
     h.model.go(Screen.overview);
-    h.model.toggleOverview('group:t0:Docker');
+    h.model.toggleOverview('group:temporary:Docker');
     await tester.pumpAndSettle();
     await over(find.byType(Checkbox).first, hand);
     h.model.openCategory('Docker');
@@ -145,6 +148,13 @@ void main() {
     ]) {
       await tester.pumpWidget(MaterialApp(theme: appTheme(), home: TierMark(tier)));
       expect(find.text(word), findsOneWidget);
+    }
+  });
+
+  testWidgets('every shelf mark shows its name', (tester) async {
+    for (final shelf in Shelf.values) {
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: ShelfMark(shelf)));
+      expect(find.text(shelfWord(shelf)), findsOneWidget);
     }
   });
 

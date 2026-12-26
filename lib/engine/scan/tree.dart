@@ -3,18 +3,22 @@ library;
 
 /// A file of at least 1 MB.
 class BigFile {
-  BigFile(this.name, this.bytes, this.modified);
+  BigFile(this.name, this.bytes, this.modified, this.opened);
   final String name;
   final int bytes;
   final DateTime modified;
+
+  /// When it was last read, if that is known.
+  final DateTime? opened;
 }
 
 /// A file with more than one name. It is counted at the first of them.
 class HardLink {
-  HardLink(this.name, this.device, this.inode, this.bytes, this.modified);
+  HardLink(this.name, this.device, this.inode, this.bytes, this.modified, this.opened);
   final String name;
   final int device, inode, bytes;
   final DateTime modified;
+  final DateTime? opened;
 }
 
 class DirNode {

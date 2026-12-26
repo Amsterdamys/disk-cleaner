@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../engine/format.dart';
-import '../../engine/items/item.dart';
+import '../../engine/plan/shelf.dart';
 import '../../engine/plan/solver.dart';
 import '../../engine/verdict/judge.dart';
 import '../app_model.dart';
@@ -17,21 +17,11 @@ import '../widgets/tier_mark.dart';
 import '../words.dart';
 import 'item_card.dart';
 
-/// Things of one category that share a tier.
-class _Group {
-  _Group(this.tier, this.category, this.things);
-  final Tier tier;
-  final String category;
-  final List<JudgedItem> things;
-  String get id => 'group:${tier.name}:$category';
-  int get bytes => things.fold(0, (s, j) => s + bytesOf(j));
-}
-
-/// The line that stands for the smaller things of a tier.
+/// The line that stands for the smaller things of a shelf.
 class _Smaller {
-  _Smaller(this.tier, this.groups, this.open);
-  final Tier tier;
-  final List<_Group> groups;
+  _Smaller(this.shelf, this.groups, this.open);
+  final Shelf shelf;
+  final List<Group> groups;
   final bool open;
 }
 
@@ -53,18 +43,10 @@ class _WhatCanGoState extends State<WhatCanGo> {
   /// Groups that show their things.
   final _open = <String>{};
 
-  /// Tiers that show their smaller things.
-  final _smaller = <Tier>{};
+  /// Shelves that show their smaller things.
+  final _smaller = <Shelf>{};
 
   AppModel get model => widget.model;
-
-  static const _filters = <(String, Tier?)>[
-    ('All', null),
-    ('Safe to remove', Tier.t0),
-    ('Probably safe', Tier.t1),
-    ('Check first', Tier.t2),
-    ('Leave alone', Tier.notOffered),
-  ];
 
   @override
   void didUpdateWidget(WhatCanGo old) {
@@ -81,9 +63,10 @@ class _WhatCanGoState extends State<WhatCanGo> {
   }
 
   bool _matches(JudgedItem j) {
-    final tier = model.tierFilter;
+    final shelf = model.shelfFilter;
+    final on = shelfOf(j, model.analysis!.at);
     final category = model.categoryFilter;
-    if (tier != null && j.verdict.tier != tier) return false;
+    if (shelf != null && on != shelf) return false;
     if (category != null && j.item.category != category) return false;
     final words = model.search.trim().toLowerCase();
     if (words.isNotEmpty) {
@@ -94,10 +77,7 @@ class _WhatCanGoState extends State<WhatCanGo> {
       ].any((s) => s.toLowerCase().contains(words));
     }
     // With no other choice made: what may go, and the thing that was asked for.
-    return tier != null ||
-        category != null ||
-        j.verdict.tier != Tier.notOffered ||
-        j.item.id == model.selectedId;
+    return shelf != null || category != null || on.offered || j.item.id == model.selectedId;
   }
 
   void _clear() {
@@ -105,29 +85,23 @@ class _WhatCanGoState extends State<WhatCanGo> {
     model.filter(search: '');
   }
 
-  /// The rows of the list: a [Tier] as a heading, a [_Group], a thing, or [_Smaller].
+  /// The rows of the list: a [Shelf] as a heading, a [Group], a thing, or [_Smaller].
   List<Object> _entries(List<JudgedItem> shown) {
     final out = <Object>[];
     final searching = model.search.trim().isNotEmpty;
-    int total(Tier t) => shown.where((j) => j.verdict.tier == t).fold(0, (s, j) => s + bytesOf(j));
-    for (final tier in tierOrder(total)) {
-      final byCategory = <String, List<JudgedItem>>{};
-      for (final j in shown) {
-        if (j.verdict.tier == tier) byCategory.putIfAbsent(j.item.category, () => []).add(j);
-      }
-      if (byCategory.isEmpty) continue;
-      out.add(tier);
-      final groups = [for (final e in byCategory.entries) _Group(tier, e.key, e.value)]
-        ..sort((a, b) => b.bytes.compareTo(a.bytes));
-      final small = searching
-          ? const <_Group>[]
-          : groups.where((g) => stepsBack(g.bytes, groups.first.bytes)).toList();
-      bool selected(_Group g) =>
+    final now = model.analysis!.at;
+    final all = {for (final s in Shelf.values) s: groupsOf(shown, s, now)};
+    for (final shelf in shelfOrder((s) => all[s]!.fold(0, (n, g) => n + g.bytes))) {
+      final groups = all[shelf]!;
+      if (groups.isEmpty) continue;
+      out.add(shelf);
+      final (big, small) = searching ? (groups, const <Group>[]) : bigAndSmall(groups);
+      bool selected(Group g) =>
           g.id == model.selectedId || g.things.any((j) => j.item.id == model.selectedId);
-      final showSmall = _smaller.contains(tier) || small.any(selected);
-      for (final g in groups) {
+      final showSmall = _smaller.contains(shelf) || small.any(selected);
+      for (final g in [...big, ...small]) {
         if (small.isNotEmpty && identical(g, small.first)) {
-          out.add(_Smaller(tier, small, showSmall));
+          out.add(_Smaller(shelf, small, showSmall));
           if (!showSmall) break;
         }
         if (g.things.length == 1) {
@@ -146,7 +120,7 @@ class _WhatCanGoState extends State<WhatCanGo> {
   }
 
   static String? _id(Object entry) => switch (entry) {
-    final _Group g => g.id,
+    final Group g => g.id,
     final JudgedItem j => j.item.id,
     _ => null,
   };
@@ -221,7 +195,7 @@ class _WhatCanGoState extends State<WhatCanGo> {
             child: TextField(
               controller: _search,
               onChanged: (text) => model.filter(
-                tier: model.tierFilter,
+                shelf: model.shelfFilter,
                 category: model.categoryFilter,
                 search: text,
               ),
@@ -236,18 +210,18 @@ class _WhatCanGoState extends State<WhatCanGo> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (name, tier) in _filters)
+            for (final shelf in const [null, ...Shelf.values])
               Choice(
-                name,
-                key: ValueKey('filter-$name'),
-                selected: model.tierFilter == tier,
-                onTap: () => model.filter(tier: tier, category: model.categoryFilter),
+                shelf == null ? 'All' : shelfWord(shelf),
+                key: ValueKey('filter-${shelf?.name ?? 'all'}'),
+                selected: model.shelfFilter == shelf,
+                onTap: () => model.filter(shelf: shelf, category: model.categoryFilter),
               ),
             if (model.categoryFilter case final category?)
               Tooltip(
                 message: 'Show all categories',
                 child: TextButton.icon(
-                  onPressed: () => model.filter(tier: model.tierFilter),
+                  onPressed: () => model.filter(shelf: model.shelfFilter),
                   style: const ButtonStyle(
                     minimumSize: WidgetStatePropertyAll(Size(0, 34)),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -293,7 +267,7 @@ class _WhatCanGoState extends State<WhatCanGo> {
                       ),
                       Expanded(
                         child: switch (selected) {
-                          final _Group g => _GroupCard(model, g, key: ValueKey('card-${g.id}')),
+                          final Group g => _GroupCard(model, g, key: ValueKey('card-${g.id}')),
                           final JudgedItem j => ItemCard(model, j, key: ValueKey(j.item.id)),
                           _ => const SizedBox(),
                         },
@@ -322,9 +296,9 @@ class _WhatCanGoState extends State<WhatCanGo> {
           return KeyedSubtree(
             key: on ? _selectedRow : null,
             child: switch (entry) {
-              final Tier t => _heading(t),
+              final Shelf s => _heading(s),
               final _Smaller s => _smallerRow(s),
-              final _Group g => _groupRow(g, on, entries.elementAtOrNull(i + 1) == g.things.first),
+              final Group g => _groupRow(g, on, entries.elementAtOrNull(i + 1) == g.things.first),
               final JudgedItem j => _thing(j, on, _inGroup(entries, i)),
               _ => const SizedBox(),
             },
@@ -337,19 +311,19 @@ class _WhatCanGoState extends State<WhatCanGo> {
   static bool _inGroup(List<Object> entries, int at) {
     final j = entries[at] as JudgedItem;
     for (var i = at - 1; i >= 0; i--) {
-      if (entries[i] case final _Group g) return g.things.contains(j);
-      if (entries[i] is Tier || entries[i] is _Smaller) return false;
+      if (entries[i] case final Group g) return g.things.contains(j);
+      if (entries[i] is Shelf || entries[i] is _Smaller) return false;
     }
     return false;
   }
 
   Widget _smallerRow(_Smaller s) => SmallerRow(
-    key: ValueKey('smaller-${s.tier.name}'),
+    key: ValueKey('smaller-${s.shelf.name}'),
     things: s.groups.fold(0, (n, g) => n + g.things.length),
     bytes: s.groups.fold(0, (n, g) => n + g.bytes),
     open: s.open,
     onTap: () {
-      setState(() => s.open ? _smaller.remove(s.tier) : _smaller.add(s.tier));
+      setState(() => s.open ? _smaller.remove(s.shelf) : _smaller.add(s.shelf));
       // The selected one would keep the line open.
       final id = model.selectedId;
       if (s.open && s.groups.any((g) => g.id == id || g.things.any((j) => j.item.id == id))) {
@@ -358,19 +332,19 @@ class _WhatCanGoState extends State<WhatCanGo> {
     },
   );
 
-  Widget _heading(Tier tier) => Padding(
-    key: ValueKey('heading-${tier.name}'),
+  Widget _heading(Shelf shelf) => Padding(
+    key: ValueKey('heading-${shelf.name}'),
     padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TierMark(tier, style: headingStyle),
-        Text(tierMeans(tier), style: smallStyle),
+        ShelfMark(shelf, style: headingStyle),
+        Text(shelfMeans(shelf), style: smallStyle),
       ],
     ),
   );
 
-  Widget _groupRow(_Group g, bool on, bool open) => _row(
+  Widget _groupRow(Group g, bool on, bool open) => _row(
     key: ValueKey(g.id),
     on: on,
     onTap: () {
@@ -402,7 +376,7 @@ class _WhatCanGoState extends State<WhatCanGo> {
       },
       icon: inGroup ? null : IconTile.category(j.item.category, size: 38),
       title: j.item.title,
-      under: Text(j.verdict.reason, style: smallStyle),
+      under: Text(whyHere(j, model.analysis!.at), style: smallStyle),
       planned: model.plannedAction(j.item) != null,
       bytes: j.item.bytes,
     ),
@@ -459,13 +433,13 @@ class _WhatCanGoState extends State<WhatCanGo> {
 class _GroupCard extends StatelessWidget {
   const _GroupCard(this.model, this.group, {super.key});
   final AppModel model;
-  final _Group group;
+  final Group group;
 
   @override
   Widget build(BuildContext context) {
-    final _Group(:tier, :category, :things, :bytes) = group;
-    final plain = plainOf(category, tier);
-    final offered = tier != Tier.notOffered;
+    final Group(:shelf, :category, :things, :bytes) = group;
+    final plain = plainOf(category, shelf);
+    final offered = shelf.offered;
     final toGo = things.where((j) => model.plannedAction(j.item) == null).toList();
     final toGoBytes = toGo.fold(0, (s, j) => s + (defaultAction(j.item)?.bytes ?? 0));
     final after = {for (final j in things) j.item.consequence};
@@ -508,14 +482,14 @@ class _GroupCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 2,
                     children: [
-                      TierMark(tier, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text(tierMeans(tier), style: mutedStyle),
+                      ShelfMark(shelf, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(shelfMeans(shelf), style: mutedStyle),
                     ],
                   ),
                   if (offered)
                     Fact(
                       'If you remove them',
-                      afterwards(category, tier) ??
+                      afterwards(category, shelf) ??
                           (after.length == 1
                               ? after.single
                               : 'It differs. Open one on the left to see what happens.'),
@@ -523,7 +497,10 @@ class _GroupCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('The biggest', style: smallStyle.copyWith(fontWeight: FontWeight.w600)),
+                      Text(
+                        'Easiest and biggest first',
+                        style: smallStyle.copyWith(fontWeight: FontWeight.w600),
+                      ),
                       for (final j in things.take(8))
                         Pressable(
                           radius: smallRadius,
@@ -538,7 +515,7 @@ class _GroupCard extends StatelessWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(j.item.title),
-                                      Text(j.verdict.reason, style: smallStyle),
+                                      Text(whyHere(j, model.analysis!.at), style: smallStyle),
                                     ],
                                   ),
                                 ),

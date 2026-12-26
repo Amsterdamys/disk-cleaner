@@ -1,5 +1,5 @@
 import '../engine/items/item.dart';
-import '../engine/plan/solver.dart';
+import '../engine/plan/shelf.dart';
 import '../engine/verdict/judge.dart';
 
 /// What a group of things is called on screen, and what it is, for someone who does not know
@@ -56,20 +56,23 @@ const _plain = {
   'Unrecognised': Plain('Not recognised', 'Large things this app does not know yet.'),
 };
 
-/// What is safe to remove of the AI tools is never a conversation.
-const _aiWork = Plain('AI assistants', 'Working files of sessions that have ended.');
+/// What is temporary of the AI tools is never a conversation.
+const _aiWork = Plain('AI assistants', 'Working files and downloads. Your conversations stay.');
 
-Plain plainOf(String category, [Tier? tier]) => category == 'AI coding tools' && tier == Tier.t0
+Plain plainOf(String category, [Shelf? shelf]) =>
+    category == 'AI coding tools' && (shelf == Shelf.temporary || shelf == Shelf.busy)
     ? _aiWork
     : _plain[category] ?? Plain(category, '');
 
 /// What happens when things of a category go, where one sentence is true for all of them.
-String? afterwards(String category, Tier tier) => switch (category) {
+String? afterwards(String category, Shelf shelf) => switch (category) {
   'Package manager caches' =>
     'Nothing breaks. The next install or build takes longer, because it gets them again.',
   'Temp and crash files' || 'App caches and logs' => 'Nothing breaks. Programs make new ones.',
   'AI coding tools' =>
-    tier == Tier.t0 ? 'Nothing breaks.' : 'You can no longer continue or search what goes.',
+    shelf == Shelf.temporary
+        ? 'Nothing breaks. The tools make or download them again.'
+        : 'You can no longer continue or search what goes.',
   'Project dependencies and build output' =>
     'Your code stays. Before you work on a project again, its packages have to be installed and '
         'it has to be built again.',
@@ -82,17 +85,43 @@ String? afterwards(String category, Tier tier) => switch (category) {
   _ => null,
 };
 
-/// What [j] would free; for a thing that stays, its size.
-int bytesOf(JudgedItem j) =>
-    j.verdict.tier == Tier.notOffered ? j.item.bytes : defaultAction(j.item)?.bytes ?? j.item.bytes;
-
-/// What a tier means for the person.
-String tierMeans(Tier tier) => switch (tier) {
-  Tier.t0 => 'It comes back by itself when it is needed. Nothing of yours is in it.',
-  Tier.t1 => 'Not used for a long time, and there is a way back.',
-  Tier.t2 => 'It can go, but you may miss it. Look before you decide.',
-  Tier.notOffered => 'In use now, your own work, or needed by macOS and your apps.',
+String shelfWord(Shelf shelf) => switch (shelf) {
+  Shelf.temporary => 'Temporary files',
+  Shelf.forgotten => 'Not used for a long time',
+  Shelf.look => 'Check first',
+  Shelf.busy => 'Temporary, but in use now',
+  Shelf.stays => 'Leave alone',
 };
+
+/// What a shelf means for the person.
+String shelfMeans(Shelf shelf) => switch (shelf) {
+  Shelf.temporary =>
+    'The easiest to remove: made for a while and left behind. Most of it comes back by itself '
+        'when it is needed.',
+  Shelf.forgotten => 'Nobody used it for two months or more. It goes to the Trash first.',
+  Shelf.look => 'It can go, but you may miss it. Look before you decide.',
+  Shelf.busy =>
+    'It can go later: when what uses it is closed, or when it has rested for a day. Then scan '
+        'again.',
+  Shelf.stays => 'In use now, your own work, or needed by macOS and your apps.',
+};
+
+/// Why a thing is where it is, and what it takes to get it back.
+String whyHere(JudgedItem j, DateTime now) {
+  final item = j.item;
+  final days = item.lastUsed == null ? 0 : now.difference(item.lastUsed!).inDays;
+  final minutes = item.restore.minutes;
+  return [
+    if (shelfOf(j, now) == Shelf.forgotten && item.candidate) 'not used for $days days',
+    // The process that runs them says nothing to a person.
+    j.verdict.reason.replaceFirst(
+      'com.apple.Virtualization.Virtua',
+      'a virtual computer, such as Docker',
+    ),
+    if (j.verdict.tier == Tier.t2 && item.cls.replaceable && minutes > 1)
+      'about $minutes minutes to get back',
+  ].join(' · ');
+}
 
 /// Less than this does not help a full disk, so it does not stand in the way of what does.
 const smallBytes = 500 * 1000 * 1000;
@@ -100,10 +129,30 @@ const smallBytes = 500 * 1000 * 1000;
 /// Whether a group of [bytes] steps back behind the biggest of its kind.
 bool stepsBack(int bytes, int biggest) => bytes < smallBytes && biggest >= smallBytes;
 
-/// The tiers as they are listed: the safest first, but a small one after the big ones. What
-/// stays is last.
-List<Tier> tierOrder(int Function(Tier) total) {
-  const offered = [Tier.t0, Tier.t1, Tier.t2];
-  bool small(Tier t) => total(t) < smallBytes;
-  return [...offered.where((t) => !small(t)), ...offered.where(small), Tier.notOffered];
+/// The shelves as they are listed: the easiest first, but a small one after the big ones.
+/// What cannot go now is last.
+List<Shelf> shelfOrder(int Function(Shelf) total) {
+  final offered = Shelf.values.where((s) => s.offered);
+  bool small(Shelf s) => total(s) < smallBytes;
+  return [
+    ...offered.where((s) => !small(s)),
+    ...offered.where(small),
+    if (total(Shelf.busy) > 0) Shelf.busy,
+    Shelf.stays,
+  ];
+}
+
+/// [groups] in two parts: those worth a line of their own, and the small ones.
+(List<Group>, List<Group>) bigAndSmall(List<Group> groups) {
+  final most = groups.fold(0, (m, g) => g.bytes > m ? g.bytes : m);
+  return (
+    [
+      for (final g in groups)
+        if (!stepsBack(g.bytes, most)) g,
+    ],
+    [
+      for (final g in groups)
+        if (stepsBack(g.bytes, most)) g,
+    ],
+  );
 }

@@ -7,6 +7,7 @@ import '../engine/execute/executor.dart';
 import '../engine/guard/decompose.dart';
 import '../engine/items/item.dart';
 import '../engine/plan/plan.dart';
+import '../engine/plan/shelf.dart';
 import '../engine/plan/solver.dart';
 import '../engine/platform/platform_services.dart';
 import '../engine/scan/scanner.dart';
@@ -92,7 +93,7 @@ class AppModel extends ChangeNotifier {
   String? problem;
 
   /// What "What can go" shows. [selectedId] is an item, or a group of them.
-  Tier? tierFilter;
+  Shelf? shelfFilter;
   String? categoryFilter;
   String search = '';
   String? selectedId;
@@ -376,14 +377,14 @@ class AppModel extends ChangeNotifier {
 
   void openCategory(String name) => _details(category: name);
 
-  /// Opens the things of one category that are in one tier, at the thing [id].
-  void openGroup(Tier tier, String name, {String? id}) =>
-      _details(tier: tier, category: name, id: id);
+  /// Opens the things of one category that are on one shelf, at the thing [id].
+  void openGroup(Shelf shelf, String name, {String? id}) =>
+      _details(shelf: shelf, category: name, id: id);
 
   void openItem(String id) => _details(id: id);
 
-  void _details({Tier? tier, String? category, String? id}) {
-    tierFilter = tier;
+  void _details({Shelf? shelf, String? category, String? id}) {
+    shelfFilter = shelf;
     categoryFilter = category;
     search = '';
     selectedId = id;
@@ -392,8 +393,8 @@ class AppModel extends ChangeNotifier {
     _changed();
   }
 
-  void filter({Tier? tier, String? category, String? search}) {
-    tierFilter = tier;
+  void filter({Shelf? shelf, String? category, String? search}) {
+    shelfFilter = shelf;
     categoryFilter = category;
     this.search = search ?? this.search;
     _changed();

@@ -4,11 +4,14 @@ import '../items/item.dart';
 import '../kb/rule.dart';
 
 class Verdict {
-  const Verdict(this.tier, this.reason);
+  const Verdict(this.tier, this.reason, {this.later = false});
   final Tier tier;
 
   /// Why, in a few plain words.
   final String reason;
+
+  /// It cannot go now, but it can once nothing holds it or it has rested.
+  final bool later;
 }
 
 class JudgedItem {
@@ -16,6 +19,12 @@ class JudgedItem {
   final Item item;
   final Verdict verdict;
 }
+
+/// Whether it could go if nothing held it.
+bool _offers(Item item) =>
+    item.refusal == null &&
+    item.actions.isNotEmpty &&
+    (item.tier.base != Tier.notOffered || item.tier.when.isNotEmpty);
 
 /// The decision table of design §13.3. The first line that matches ends it.
 Verdict judge(Item item, Guard guard, OpenFiles open, DateTime now) {
@@ -32,12 +41,12 @@ Verdict judge(Item item, Guard guard, OpenFiles open, DateTime now) {
   final touched = item.actions.isEmpty ? item.paths : {for (final a in item.actions) ...a.paths};
   for (final p in touched) {
     final holder = open.holderOf(p);
-    if (holder != null) return Verdict(Tier.notOffered, 'in use by $holder');
+    if (holder != null) return Verdict(Tier.notOffered, 'in use by $holder', later: _offers(item));
   }
   final process = item.held.processName;
   if (item.lockFile != null ||
       (process != null && open.processMatches(process, item.held.argsContain)))
-    return Verdict(Tier.notOffered, 'it is running');
+    return Verdict(Tier.notOffered, 'it is running', later: _offers(item));
 
   if (item.refusal case final why?) return Verdict(Tier.notOffered, why);
   if (item.actions.isEmpty) return const Verdict(Tier.notOffered, 'explained only');
@@ -73,6 +82,7 @@ Verdict _byRule(Item item, DateTime now) {
           Tier.t1 => 'likely not needed',
           _ => 'only you can judge',
         },
+    later: item.tier.base == Tier.notOffered && missed != null,
   );
 }
 

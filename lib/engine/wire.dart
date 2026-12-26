@@ -112,7 +112,12 @@ String encodeAnalysis(Analysis a) => jsonEncode({
   'tree': [for (final r in a.tree) _row(r)],
   'items': [
     for (final j in a.items)
-      {..._item(j.item), 'verdict': j.verdict.tier.name, 'why': j.verdict.reason},
+      {
+        ..._item(j.item),
+        'verdict': j.verdict.tier.name,
+        'why': j.verdict.reason,
+        'later': j.verdict.later,
+      },
   ],
 });
 
@@ -133,7 +138,11 @@ Analysis decodeAnalysis(String text) {
       for (final i in (j['items']! as List).cast<Json>())
         JudgedItem(
           _itemFrom(i),
-          Verdict(Tier.values.byName(i['verdict']! as String), i['why']! as String),
+          Verdict(
+            Tier.values.byName(i['verdict']! as String),
+            i['why']! as String,
+            later: i['later'] as bool? ?? false, // not in results of older versions
+          ),
         ),
     ],
   );

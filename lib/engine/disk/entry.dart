@@ -15,6 +15,7 @@ class DiskEntry {
     required this.device,
     required this.owner,
     this.dataless = false,
+    this.opened,
   });
 
   final String name;
@@ -24,6 +25,9 @@ class DiskEntry {
   final int allocated, logical;
   final DateTime modified;
   final int inode, linkCount, device, owner;
+
+  /// When it was last read; null when that is not known.
+  final DateTime? opened;
 
   /// A placeholder for content that lives in the cloud.
   final bool dataless;
@@ -39,6 +43,7 @@ class DiskEntry {
     device: device,
     owner: owner,
     dataless: dataless,
+    opened: opened,
   );
 }
 

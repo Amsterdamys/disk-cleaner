@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../engine/items/item.dart';
+import '../engine/plan/shelf.dart';
 
 /// The look of docs/design/reference.html (design §7.0).
 const fontFamily = '.AppleSystemUIFont';
@@ -19,13 +20,21 @@ const panelColor = Color(0x12FFFFFF);
 const lineColor = Color(0x1FFFFFFF);
 const buttonColors = [Color(0xFF7A55F5), Color(0xFFB044D8)];
 
-/// Green, amber and blue mean these and nothing else.
+/// Green, amber and blue mean these, or the shelf of the same ease, and nothing else.
 Color tierColor(Tier tier) => switch (tier) {
   Tier.t0 => const Color(0xFF34D399),
   Tier.t1 => const Color(0xFFFBBF24),
   Tier.t2 => const Color(0xFF60A5FA),
   Tier.notOffered => mutedColor,
 };
+
+/// The easiest is green, what a person has to judge is blue; what stays has no colour.
+Color shelfColor(Shelf shelf) => tierColor(switch (shelf) {
+  Shelf.temporary => Tier.t0,
+  Shelf.forgotten => Tier.t1,
+  Shelf.look => Tier.t2,
+  Shelf.busy || Shelf.stays => Tier.notOffered,
+});
 
 String tierWord(Tier tier) => switch (tier) {
   Tier.t0 => 'Safe to remove',
